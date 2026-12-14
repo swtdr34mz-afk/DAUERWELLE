@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.1
 - New SOUND view: every sound at a glance for the selected pad, its shape faders, choke group and your own sample. The view keys PANEL, SOUND and SEQ sit up top.
 - The SIGNATURE kits now send snares, claps and toms into GATE '81 (gated room; Mall Memories: a short hall). Kick and hats stay dry, the tails stop short.
 - GATE '81 now really gates: a loud, flat burst of room that stops dead after GATE TIME. Before, the drum's own ringing kept the gate open and it sounded like a plain short reverb.
