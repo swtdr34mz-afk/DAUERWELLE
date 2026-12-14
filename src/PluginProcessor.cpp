@@ -111,6 +111,7 @@ void DauerwelleProcessor::loadUserPresets()
                 u.v[(size_t)i] = juce::jlimit(PARAMS[i].min, PARAMS[i].max, (float)xml->getDoubleAttribute(PARAMS[i].id, PARAMS[i].def));
             for (int p = 0; p < NPAD; p++)
                 u.samples.add(xml->getStringAttribute("sample" + juce::String(p + 1)));
+            u.file = f;
             userPresets.push_back(std::move(u));
             userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
@@ -126,9 +127,19 @@ int DauerwelleProcessor::writePreset(const juce::String &name)
     xml.setAttribute("version", 1);
     for (int i = 0; i < NPARAMS; i++)
         xml.setAttribute(PARAMS[i].id, raw[(size_t)i]->load());
-    for (int p = 0; p < NPAD; p++)
-        if (samplePath[(size_t)p].isNotEmpty())
-            xml.setAttribute("sample" + juce::String(p + 1), samplePath[(size_t)p]);
+    xml.setAttribute("version", 2);
+    for (int p = 0; p < NPAD; p++) {
+        const auto &s = smp[(size_t)p];
+        if (samplePath[(size_t)p].isEmpty() || s.mono.empty())
+            continue;
+        xml.setAttribute("sample" + juce::String(p + 1), samplePath[(size_t)p]);
+        /* the sound itself, lossless: the kit works on any computer */
+        auto *e = xml.createNewChildElement("SAMPLE");
+        e->setAttribute("pad", p + 1);
+        e->setAttribute("name", s.name);
+        e->setAttribute("rate", s.rate);
+        e->addTextElement(encodeFlac(s.mono, s.rate).toBase64Encoding());
+    }
     auto folder = presetFolder();
     folder.createDirectory();
     if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".dwkit")))
@@ -147,11 +158,13 @@ void DauerwelleProcessor::setCurrentProgram(int index)
 {
     std::vector<float> v((size_t)NPARAMS);
     juce::StringArray smp;
+    juce::File kitFile;
     if (index >= 0 && index < numPresets())
         presetValues(index, v.data());
     else if (index >= numPresets() && index < programCount()) {
         v = userPresets[(size_t)(index - numPresets())].v;
         smp = userPresets[(size_t)(index - numPresets())].samples;
+        kitFile = userPresets[(size_t)(index - numPresets())].file;
     } else
         return;
     program = index;
@@ -159,7 +172,87 @@ void DauerwelleProcessor::setCurrentProgram(int index)
     for (int i = 0; i < NPARAMS; i++)
         if (i != G_PATTERN && i != G_TEMPO && i != G_OUTS && i != G_SEQ && i != G_SWING && i != G_QUANT)
             setValue(i, v[(size_t)i]);
-    applySamples(smp);
+    applyKitSamples(kitFile, smp);
+}
+
+void DauerwelleProcessor::applyKitSamples(const juce::File &kit, const juce::StringArray &paths)
+{
+    std::unique_ptr<juce::XmlElement> xml;
+    if (kit.existsAsFile())
+        xml = juce::XmlDocument::parse(kit);
+    for (int p = 0; p < NPAD; p++) {
+        const auto path = paths[p];
+        if (path.isEmpty()) {
+            clearSample(p);
+            continue;
+        }
+        /* the original file where it still is; else the copy inside the kit, written out once to
+           Documents/DAUERWELLE/Samples/<kit> so the project can find it again */
+        if (juce::File(path).existsAsFile() && loadSample(p, juce::File(path)))
+            continue;
+        bool ok = false;
+        if (xml != nullptr)
+            for (auto *e : xml->getChildWithTagNameIterator("SAMPLE")) {
+                if (e->getIntAttribute("pad") != p + 1)
+                    continue;
+                juce::MemoryBlock mb;
+                std::vector<float> mono;
+                double rate = 0;
+                if (!mb.fromBase64Encoding(e->getAllSubText().trim()) || !decodeSample(mb, mono, rate))
+                    break;
+                auto name = e->getStringAttribute("name", "pad" + juce::String(p + 1) + ".wav");
+                auto dir = swtd::folder::of("DAUERWELLE").getChildFile("Samples").getChildFile(juce::File::createLegalFileName(kit.getFileNameWithoutExtension()));
+                dir.createDirectory();
+                auto out = dir.getChildFile(juce::File::createLegalFileName(juce::File(name).getFileNameWithoutExtension()) + ".flac");
+                if (!out.existsAsFile())
+                    out.replaceWithData(mb.getData(), mb.getSize());
+                setSampleData(p, std::move(mono), rate, name, out.existsAsFile() ? out.getFullPathName() : name);
+                ok = true;
+                break;
+            }
+        if (!ok)
+            clearSample(p);
+    }
+}
+
+juce::MemoryBlock DauerwelleProcessor::encodeFlac(const std::vector<float> &mono, double rate)
+{
+    juce::MemoryBlock mb;
+    auto *os = new juce::MemoryOutputStream(mb, false);
+    juce::FlacAudioFormat flac;
+    std::unique_ptr<juce::AudioFormatWriter> w(flac.createWriterFor(os, rate, 1, 24, {}, 0));
+    if (w == nullptr) {
+        delete os;
+        return {};
+    }
+    const float *ch[1] = {mono.data()};
+    w->writeFromFloatArrays(ch, 1, (int)mono.size());
+    w.reset();   /* flushes and frees the stream */
+    return mb;
+}
+
+bool DauerwelleProcessor::decodeSample(const juce::MemoryBlock &flac, std::vector<float> &mono, double &rate)
+{
+    std::unique_ptr<juce::AudioFormatReader> r(formats.createReaderFor(std::make_unique<juce::MemoryInputStream>(flac, false)));
+    if (!r || r->lengthInSamples <= 0 || r->sampleRate < 1000)
+        return false;
+    const int n = (int)juce::jmin<juce::int64>(r->lengthInSamples, (juce::int64)(r->sampleRate * 20.0));
+    juce::AudioBuffer<float> b((int)juce::jmax(1u, r->numChannels), n);
+    r->read(&b, 0, n, 0, true, true);
+    mono.assign((size_t)n, 0.0f);
+    const float k = 1.0f / (float)b.getNumChannels();
+    for (int c = 0; c < b.getNumChannels(); c++)
+        for (int i = 0; i < n; i++)
+            mono[(size_t)i] += b.getSample(c, i) * k;
+    rate = r->sampleRate;
+    return true;
+}
+
+void DauerwelleProcessor::setSampleData(int pad, std::vector<float> mono, double rate, const juce::String &name, const juce::String &path)
+{
+    engine.setSample(pad, mono, rate, name.toStdString());
+    smp[(size_t)pad] = {std::move(mono), rate, name};
+    samplePath[(size_t)pad] = path;
 }
 
 void DauerwelleProcessor::applySamples(const juce::StringArray &paths)
@@ -199,8 +292,7 @@ bool DauerwelleProcessor::loadSample(int pad, const juce::File &f)
     for (int c = 0; c < b.getNumChannels(); c++)
         for (int i = 0; i < n; i++)
             mono[(size_t)i] += b.getSample(c, i) * k;
-    engine.setSample(pad, mono, r->sampleRate, f.getFileName().toStdString());
-    samplePath[(size_t)pad] = f.getFullPathName();
+    setSampleData(pad, std::move(mono), r->sampleRate, f.getFileName(), f.getFullPathName());
     return true;
 }
 
@@ -210,6 +302,7 @@ void DauerwelleProcessor::clearSample(int pad)
         return;
     engine.setSample(pad, {}, 0, "");
     samplePath[(size_t)pad] = {};
+    smp[(size_t)pad] = {};
 }
 
 /* ----------------------------------------------------------------------------------- commands --- */
