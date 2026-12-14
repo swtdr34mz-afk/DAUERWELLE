@@ -390,7 +390,7 @@ void DauerwelleProcessor::setStateInformation(const void *data, int sizeInBytes)
             program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
             uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
             uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
-            studio = (bool)state.getProperty("studio", false);
+            studio = juce::jlimit(0, 2, (int)state.getProperty("studio", 0));
             juce::StringArray smp;
             for (int p = 0; p < NPAD; p++)
                 smp.add(state.getProperty("sample" + juce::String(p + 1)).toString());

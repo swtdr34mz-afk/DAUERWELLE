@@ -2,7 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
 /* A picture of the editor (a PNG), without a window: for checking the panel's drawing. Before it, the processor runs
  * as a host drives it (notes, state out and in). Right-click on every knob must change nothing (the host's menu).
- *   DauerwelleShot out.png [scale] [program] [studio 0/1]      ZOOM=n: section n alone */
+ *   DauerwelleShot out.png [scale] [program] [view 0 PANEL / 1 SEQ / 2 SOUND]      ZOOM=n: section n alone */
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "ui/DwUi.h"
@@ -13,7 +13,7 @@ int main(int argc, char **argv)
     juce::String out = argc > 1 ? argv[1] : "shot.png";
     float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
     int prog = argc > 3 ? std::atoi(argv[3]) : 1;
-    bool studio = argc > 4 && std::atoi(argv[4]) != 0;
+    int view = argc > 4 ? std::atoi(argv[4]) : 0;
     DauerwelleProcessor proc;
     proc.setCurrentProgram(prog);
     {
@@ -47,8 +47,8 @@ int main(int argc, char **argv)
     for (auto *c : ed->getChildren())
         if (auto *p = dynamic_cast<DauerwellePanel *>(c))
             panel = p;
-    if (panel && studio)
-        panel->setStudio(true);
+    if (panel && view)
+        panel->setView(view);
     if (std::getenv("LIT"))   /* a few pads just hit, for the picture */
         for (auto [p, l] : {std::pair{1, 1.0f}, {6, 0.75f}, {3, 0.45f}})
             proc.light[p] = l;

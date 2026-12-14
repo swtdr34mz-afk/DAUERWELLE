@@ -79,7 +79,7 @@ public:
     std::atomic<float> uiScale{0.8f};
     std::atomic<bool> uiScaleSet{false};
     std::atomic<int> selectedPad{0};
-    std::atomic<bool> studio{false};
+    std::atomic<int> studio{0};   /* the view: 0 PANEL, 1 SEQ, 2 SOUND */
 
     swtd::remote::Remote remote{"DAUERWELLE", juce::Colour(0xffff2e9a), this};
 

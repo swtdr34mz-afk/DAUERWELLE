@@ -2,8 +2,8 @@
  * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
 /* The editor: DAUERWELLE's panel laid out as the original drum machine - the volume, the display with its keys, the
  * transport (A, B, FILL, REC, STOP, PLAY) and the twelve pads - and what the original lacks: the selected pad's
- * LEVEL PAN TUNE DECAY GATE, GATE '81 (the gated reverb), TAPE (wow, flutter, drive, punch). STUDIO turns the lower
- * panel into a step grid with every pad's mixer. Drawn in units (1500 x 960), scaled to the window. */
+ * LEVEL PAN TUNE DECAY GATE, GATE '81 (the gated reverb), TAPE (wow, flutter, drive, punch). SEQ turns the lower
+ * panel into a step grid with every pad's mixer, SOUND into the selected pad's sound list and shape. Drawn in units (1500 x 960), scaled to the window. */
 #pragma once
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
@@ -31,12 +31,12 @@ public:
     void soundMenu(int pad, juce::Component *near);
     void stepParam(int prm, int d);
     void selectPad(int pad);
-    void setStudio(bool on);
+    void setView(int v);                     /* 0 PANEL, 1 SEQ, 2 SOUND */
     void pollAll();
     void copyPattern();
     void erase(bool whole);
     void loadSampleFor(int pad);
-    bool studio = false;
+    int view = 0;
     int page = 0;                            /* STUDIO: steps 1-32 or 33-64 */
     int shownParam = -1;
     double shownAt = -10.0;
@@ -53,12 +53,12 @@ public:
 private:
     void timerCallback() override;
     void build();
-    void renderBackground(juce::Graphics &, bool studioPage);
-    juce::Image bg[2];
-    float bgScale[2] = {0.0f, 0.0f};
+    void renderBackground(juce::Graphics &, int pageView);
+    juce::Image bg[3];
+    float bgScale[3] = {0.0f, 0.0f, 0.0f};
     double lastResize = 0.0;
     int knobGen = -1;
-    std::vector<std::unique_ptr<juce::Component>> mainParts, studioParts, commonParts;
+    std::vector<std::unique_ptr<juce::Component>> mainParts, studioParts, soundParts, commonParts;
     std::vector<Live *> live;
     template <class T, class... A> T *add(std::vector<std::unique_ptr<juce::Component>> &into, A &&...a);
     void saveDialog();

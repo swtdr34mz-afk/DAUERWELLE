@@ -27,6 +27,20 @@ const Sec MAIN_SEC[] = {{"MASTER", 60, 165, 330, 330}, {"GROOVE", 60, 345, 330, 
                         {"PADS", 480, 520, 1440, 900}};
 const Sec STUDIO_SEC[] = {{"MASTER", 60, 165, 330, 330}, {"GROOVE", 60, 345, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
                           {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"", 60, 520, 1440, 900}};
+const Sec SOUND_SEC[] = {{"MASTER", 60, 165, 330, 330}, {"GROOVE", 60, 345, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
+                         {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"PAD", 60, 520, 400, 900},
+                         {"SOUND", 420, 520, 1080, 900},    {"SHAPE", 1100, 520, 1440, 900}};
+/* SOUND: the pad keys (3 x 4), the list, the shape faders and keys */
+juce::Point<float> sndPadAt(int p) { return {130.0f + 100.0f * (float)(p % 3), 586.0f + 77.0f * (float)(p / 3)}; }
+constexpr float SND_PW = 84.0f, SND_PH = 42.0f;
+float shapeX(int i) { return 1130.0f + 56.0f * (float)i; }
+constexpr float SHAPE_Y0 = 586.0f, SHAPE_Y1 = 790.0f, SHAPE_KY = 836.0f;
+float shapeKX(int i) { return 1150.0f + 80.0f * (float)i; }
+const char *const SHAPE_KN[4] = {"CHOKE", "LOAD", "CLEAR", "HIT"};
+/* the view keys up in the head: PANEL, SOUND, SEQ */
+juce::Rectangle<float> viewKey(int i) { return juce::Rectangle<float>(62.0f, 26.0f).withCentre({1165.0f + 76.0f * (float)i, 84.0f}); }
+const char *const VIEW_N[3] = {"PANEL", "SOUND", "SEQ"};
+const int VIEW_OF[3] = {0, 2, 1};
 
 /* the faders: where (the slot's centre x, its top and bottom), what */
 struct FaderAt { int param; float x, y0, y1; const char *name; };
@@ -514,6 +528,137 @@ private:
 
 /* ---------------------------------------------------------------------------- STUDIO: the grid --- */
 /* twelve rows of steps of the part that plays (or is shown): click a step on/off, shift: an accent, alt/ctrl: a ghost */
+/* SOUND: every sound in columns by kind, the selected pad's own lit; a click puts it on the pad and plays it.
+   Behind glass like the display: a second backlit screen. */
+class SoundList : public juce::Component, public Panel::Live
+{
+public:
+    explicit SoundList(Panel &p) : panel(p)
+    {
+        static const char *const COLS[6][2] = {{"KICK", nullptr}, {"SNARE", nullptr}, {"TOM", nullptr}, {"HAT", "CYMBAL"}, {"PERC", nullptr}, {"CLAP", "FX"}};
+        for (int c = 0; c < 6; c++) {
+            int row = 0;
+            for (int k = 0; k < 2; k++) {
+                const char *gname = COLS[c][k];
+                if (gname == nullptr)
+                    continue;
+                if (row > 0)
+                    row++;   /* a gap before the second group */
+                cells.push_back({c, row++, -1, gname});
+                for (int s = 0; s < numSounds(); s++)
+                    if (juce::String(soundGroup(s)) == gname)
+                        cells.push_back({c, row++, s, soundName(s)});
+            }
+        }
+    }
+    void paint(juce::Graphics &g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        g.setColour(sui::col::oledBg);
+        g.fillRoundedRectangle(r, 4.0f);
+        const int pad = panel.proc.selectedPad.load();
+        const bool smp = panel.proc.sampleFile(pad).isNotEmpty();
+        /* the head line: which pad, and a sample of the user's if it has one */
+        auto head = r.removeFromTop(HEAD).reduced(10.0f, 0);
+        g.setFont(sui::font(sui::Face::mono, 13.0f * k()));
+        g.setColour(sui::col::oled);
+        g.drawText("PAD " + juce::String(pad + 1) + "  " + PAD_NAME[pad], head, juce::Justification::centredLeft);
+        g.setColour(smp ? sui::col::oled : sui::col::oled.withAlpha(0.45f));
+        g.drawText(smp ? "SAMPLE: " + juce::File(panel.proc.sampleFile(pad)).getFileNameWithoutExtension().toUpperCase()
+                       : juce::String("CLICK A SOUND - OR DROP A WAV ON THE PAD"),
+                   head, juce::Justification::centredRight);
+        g.setColour(sui::col::oled.withAlpha(0.18f));
+        g.fillRect(r.getX() + 8.0f, r.getY(), r.getWidth() - 16.0f, 1.0f);
+        for (auto &c : cells) {
+            auto b = cellBox(c);
+            if (c.sound < 0) {
+                g.setFont(sui::font(sui::Face::wide, 11.0f * k()));
+                g.setColour(sui::col::glow.withAlpha(0.95f));
+                g.drawText(c.name, b, juce::Justification::centredLeft);
+                continue;
+            }
+            const bool on = !smp && c.sound == cur;
+            if (on) {
+                g.setColour(sui::col::glow.withAlpha(0.28f));
+                g.fillRoundedRectangle(b.expanded(3.0f, 0).reduced(0, 1.0f), 3.0f);
+                g.setColour(sui::col::glow.withAlpha(0.85f));
+                g.drawRoundedRectangle(b.expanded(3.0f, 0).reduced(0, 1.0f), 3.0f, 1.0f);
+            } else if (c.sound == hover) {
+                g.setColour(sui::col::oled.withAlpha(0.08f));
+                g.fillRoundedRectangle(b.expanded(3.0f, 0).reduced(0, 1.0f), 3.0f);
+            }
+            g.setFont(sui::font(sui::Face::mono, 10.8f * k()));
+            const bool analog = c.name.startsWith("A ");
+            g.setColour(on ? juce::Colours::white : sui::col::oled.withAlpha(analog ? 0.62f : 0.9f));
+            g.drawText(c.name, b, juce::Justification::centredLeft, true);
+        }
+        /* the glass: a soft sheen at the top, the bezel's shadow below */
+        auto gl = getLocalBounds().toFloat();
+        juce::ColourGradient sh(juce::Colours::white.withAlpha(0.06f), 0, gl.getY(), juce::Colours::transparentWhite, 0, gl.getY() + gl.getHeight() * 0.35f, false);
+        g.setGradientFill(sh);
+        g.fillRoundedRectangle(gl, 4.0f);
+    }
+    void poll() override
+    {
+        const int pad = panel.proc.selectedPad.load();
+        const int s = (int)std::lround(panel.proc.value(padParam(pad, PP_SOUND)));
+        const auto smp = panel.proc.sampleFile(pad);
+        if (s != cur || pad != shownPad || smp != shownSample) {
+            cur = s;
+            shownPad = pad;
+            shownSample = smp;
+            repaint();
+        }
+    }
+    void mouseMove(const juce::MouseEvent &e) override
+    {
+        const int h = soundAt(e.position);
+        if (h != hover) {
+            hover = h;
+            repaint();
+        }
+    }
+    void mouseExit(const juce::MouseEvent &) override
+    {
+        hover = -1;
+        repaint();
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        const int s = soundAt(e.position);
+        if (s < 0)
+            return;
+        const int pad = panel.proc.selectedPad.load();
+        panel.proc.clearSample(pad);
+        panel.proc.setValue(padParam(pad, PP_SOUND), (float)s);
+        panel.touch(padParam(pad, PP_SOUND));
+        panel.proc.command(DauerwelleProcessor::HIT, pad, 0, 0.8f);
+        poll();
+    }
+
+private:
+    struct Cell { int col, row, sound; juce::String name; };
+    static constexpr float HEAD = 26.0f;
+    float k() const { return (float)getWidth() / 640.0f; }
+    juce::Rectangle<float> cellBox(const Cell &c) const
+    {
+        const float sx = (float)getWidth() / 640.0f, sy = (float)getHeight() / 350.0f;
+        const float cw = (640.0f - 20.0f) / 6.0f, rh = (350.0f - HEAD - 8.0f) / 16.0f;
+        return {(10.0f + cw * (float)c.col + 4.0f) * sx, (HEAD + 4.0f + rh * (float)c.row) * sy, (cw - 8.0f) * sx, rh * sy};
+    }
+    int soundAt(juce::Point<float> p) const
+    {
+        for (auto &c : cells)
+            if (c.sound >= 0 && cellBox(c).expanded(3.0f, 0).contains(p))
+                return c.sound;
+        return -1;
+    }
+    Panel &panel;
+    std::vector<Cell> cells;
+    int cur = -1, shownPad = -1, hover = -1;
+    juce::String shownSample;
+};
+
 class Grid : public juce::Component, public Panel::Live
 {
 public:
@@ -719,7 +864,7 @@ void Panel::build()
         };
     }
     /* the keys under the display */
-    const char *FK[12] = {"PAT-", "PAT+", "TEMPO-", "TEMPO+", "SOUND-", "SOUND+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "SEQ"};
+    const char *FK[12] = {"PAT-", "PAT+", "TEMPO-", "TEMPO+", "SOUND-", "SOUND+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "SAMPLE"};
     for (int i = 0; i < 12; i++) {
         auto *b = btnAt(commonParts, juce::Rectangle<float>(FK_W, FK_H).withCentre({fkX(i), FK_Y}), FK[i]);
         switch (i) {
@@ -759,14 +904,19 @@ void Panel::build()
         case 10:
             b->press = [this](bool down, const juce::ModifierKeys &m) { if (down) erase(m.isShiftDown()); };
             break;
-        case 11:
-            b->lit = [this] { return studio ? 1.0f : 0.0f; };
-            b->press = [this](bool down, const juce::ModifierKeys &) { if (down) setStudio(!studio); };
+        case 11:   /* your own sample on the selected pad */
+            b->press = [this](bool down, const juce::ModifierKeys &) { if (down) loadSampleFor(proc.selectedPad.load()); };
             break;
         }
     }
     /* the display */
     add<Display>(commonParts, *this)->setBounds(box(372, 186, 888, 340).toNearestInt());
+    for (int i = 0; i < 3; i++) {
+        auto *b = btnAt(commonParts, viewKey(i), VIEW_N[i]);
+        const int v = VIEW_OF[i];
+        b->lit = [this, v] { return view == v ? 1.0f : 0.0f; };
+        b->press = [this, v](bool down, const juce::ModifierKeys &) { if (down) setView(v); };
+    }
     /* TRANSPORT: A, B, THAT FILL / REC, STOP, PLAY */
     auto transport = [&](std::vector<std::unique_ptr<juce::Component>> &into, juce::Rectangle<float> a, juce::Rectangle<float> b,
                          juce::Rectangle<float> f, juce::Rectangle<float> rec, juce::Rectangle<float> stop, juce::Rectangle<float> play) {
@@ -853,17 +1003,66 @@ void Panel::build()
         }
         add<Grid>(studioParts, *this)->setBounds(box(ST_X0, ST_Y0, ST_X0 + ST_W * 32.0f, ST_Y0 + ST_ROW * 12.0f).toNearestInt());
     }
-    setStudio(proc.studio.load());
+    /* SOUND: the pad keys, the list, the selected pad's shape */
+    for (int p = 0; p < NPAD; p++) {
+        auto *b = btnAt(soundParts, juce::Rectangle<float>(SND_PW, SND_PH).withCentre(sndPadAt(p)), PAD_NAME[p]);
+        b->lit = [this, p] { return juce::jmax(proc.selectedPad.load() == p ? 1.0f : 0.0f, proc.light[p].load() * 0.6f); };
+        b->press = [this, p](bool down, const juce::ModifierKeys &) {
+            if (!down)
+                return;
+            selectPad(p);
+            proc.command(DauerwelleProcessor::HIT, p, 0, 0.8f);
+        };
+    }
+    add<SoundList>(soundParts, *this)->setBounds(box(432, 548, 1068, 892).toNearestInt());
+    for (int i = 0; i < NPK; i++) {
+        auto *k = placeFader(soundParts, {padParam(0, PAD_K[i]), shapeX(i), SHAPE_Y0, SHAPE_Y1, PAD_KN[i]});
+        const int kk = PAD_K[i];
+        k->follow = [this, kk] { return padParam(proc.selectedPad.load(), kk); };
+    }
+    for (int i = 0; i < 4; i++) {
+        auto *b = btnAt(soundParts, juce::Rectangle<float>(56.0f, 40.0f).withCentre({shapeKX(i), SHAPE_KY}), SHAPE_KN[i]);
+        switch (i) {
+        case 0:   /* the choke group: off, 1, 2 */
+            b->lit = [this] { return proc.value(padParam(proc.selectedPad.load(), PP_CHOKE)) > 0.5f ? 1.0f : 0.0f; };
+            b->press = [this](bool down, const juce::ModifierKeys &) {
+                if (!down)
+                    return;
+                const int prm = padParam(proc.selectedPad.load(), PP_CHOKE);
+                proc.setValue(prm, (float)(((int)std::lround(proc.value(prm)) + 1) % 3));
+                touch(prm);
+            };
+            break;
+        case 1:
+            b->press = [this](bool down, const juce::ModifierKeys &) { if (down) loadSampleFor(proc.selectedPad.load()); };
+            break;
+        case 2:
+            b->lit = [this] { return proc.sampleFile(proc.selectedPad.load()).isNotEmpty() ? 1.0f : 0.0f; };
+            b->press = [this](bool down, const juce::ModifierKeys &) {
+                if (down)
+                    proc.clearSample(proc.selectedPad.load());
+            };
+            break;
+        default:
+            b->press = [this](bool down, const juce::ModifierKeys &) {
+                if (down)
+                    proc.command(DauerwelleProcessor::HIT, proc.selectedPad.load(), 0, 0.8f);
+            };
+        }
+    }
+    setView(proc.studio.load());
 }
 
-void Panel::setStudio(bool on)
+void Panel::setView(int v)
 {
-    studio = on;
-    proc.studio = on;
+    view = juce::jlimit(0, 2, v);
+    proc.studio = view;
     for (auto &c : mainParts)
-        c->setVisible(!on);
+        c->setVisible(view == 0);
     for (auto &c : studioParts)
-        c->setVisible(on);
+        c->setVisible(view == 1);
+    for (auto &c : soundParts)
+        c->setVisible(view == 2);
     repaint();
 }
 
@@ -1106,7 +1305,7 @@ void Panel::timerCallback()
     }
     if (lastResize > 0.0 && now() - lastResize > 0.25) {
         lastResize = 0.0;
-        bgScale[0] = bgScale[1] = 0.0f;
+        bgScale[0] = bgScale[1] = bgScale[2] = 0.0f;
         repaint();
     }
 }
@@ -1128,7 +1327,7 @@ std::vector<szoom::Section> Panel::zoomSections()
 /* ------------------------------------------------------------------------------- the picture --- */
 void Panel::paint(juce::Graphics &g)
 {
-    const int pg = studio ? 1 : 0;
+    const int pg = view;
     const float sc = pixelScale(g) * (float)getWidth() / (float)W;
     if (bg[pg].isNull() || (bgScale[pg] != sc && lastResize == 0.0)) {
         const float s2 = juce::jlimit(0.5f, 3.0f, sc);
@@ -1136,14 +1335,15 @@ void Panel::paint(juce::Graphics &g)
         juce::Graphics gg(bg[pg]);
         gg.addTransform(juce::AffineTransform::scale(s2));
         bgScale[pg] = sc;
-        renderBackground(gg, studio);
+        renderBackground(gg, view);
     }
     g.drawImage(bg[pg], getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 }
 
-void Panel::renderBackground(juce::Graphics &g, bool studioPage)
+void Panel::renderBackground(juce::Graphics &g, int pageView)
 {
-    const float sc = juce::jlimit(1.0f, 3.0f, bgScale[studioPage ? 1 : 0] > 0 ? bgScale[studioPage ? 1 : 0] : 1.0f);
+    const bool studioPage = pageView == 1, soundPage = pageView == 2;
+    const float sc = juce::jlimit(1.0f, 3.0f, bgScale[pageView] > 0 ? bgScale[pageView] : 1.0f);
     /* the desk under it, the case's shadow */
     g.fillAll(juce::Colour(0xff0b0b0d));
     const auto face = box(30, 30, 1470, 930);
@@ -1180,8 +1380,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     sui::print(g, "SYNTHWAVE DRUM MACHINE", box(548, 92, 900, 112), 11.0f, juce::Justification::centredLeft, sui::col::print, 0.4f);
     sui::sunsetStripe(g, box(70, 128, 1430, 138));
     /* the sections: a darker plate, a thin band around it */
-    const Sec *secs = studioPage ? STUDIO_SEC : MAIN_SEC;
-    const int nsec = studioPage ? (int)std::size(STUDIO_SEC) : (int)std::size(MAIN_SEC);
+    const Sec *secs = studioPage ? STUDIO_SEC : soundPage ? SOUND_SEC : MAIN_SEC;
+    const int nsec = studioPage ? (int)std::size(STUDIO_SEC) : soundPage ? (int)std::size(SOUND_SEC) : (int)std::size(MAIN_SEC);
     for (int i = 0; i < nsec; i++) {
         auto r = box(secs[i].x0, secs[i].y0, secs[i].x1, secs[i].y1);
         g.setColour(sui::col::band);
@@ -1207,7 +1407,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     sui::print(g, "HALL", box(1381, 218, 1429, 232), 9.5f);
     /* the keys under the display: their names, the groups */
     {
-        const char *FK[12] = {"-", "+", "-", "+", "-", "+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "SEQ"};
+        const char *FK[12] = {"-", "+", "-", "+", "-", "+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "SAMPLE"};
         for (int i = 0; i < 12; i++)
             sui::print(g, FK[i], juce::Rectangle<float>(fkX(i) - 23.0f, FK_Y + FK_H * 0.5f + 2.0f, 46.0f, 13.0f), i < 6 ? 12.0f : 8.5f);
         const char *GN[3] = {"PATTERN", "TEMPO", "SOUND"};
@@ -1226,7 +1426,25 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         g.setColour(juce::Colour(0x26ffffff));
         g.drawRoundedRectangle(o.expanded(6.0f).translated(0, 0.8f), 5.0f, 0.8f);
     }
-    if (!studioPage) {
+    for (int i = 0; i < 3; i++) {   /* the view keys' names */
+        auto r = viewKey(i);
+        sui::print(g, VIEW_N[i], juce::Rectangle<float>(r.getX() - 6.0f, r.getBottom() + 3.0f, r.getWidth() + 12.0f, 12.0f), 8.5f);
+    }
+    if (soundPage) {
+        for (int p = 0; p < NPAD; p++) {
+            auto c = sndPadAt(p);
+            sui::print(g, PAD_NAME[p], juce::Rectangle<float>(c.x - 50.0f, c.y + SND_PH * 0.5f + 3.0f, 100.0f, 12.0f), 9.0f);
+        }
+        for (int i = 0; i < NPK; i++)
+            faderName({0, shapeX(i), SHAPE_Y0, SHAPE_Y1, PAD_KN[i]});
+        for (int i = 0; i < 4; i++)
+            sui::print(g, SHAPE_KN[i], juce::Rectangle<float>(shapeKX(i) - 34.0f, SHAPE_KY + 23.0f, 68.0f, 12.0f), 8.5f);
+        auto o = box(432, 548, 1068, 892);   /* the list's bezel */
+        g.setColour(juce::Colour(0xff060607));
+        g.fillRoundedRectangle(o.expanded(6.0f), 5.0f);
+        g.setColour(juce::Colour(0x26ffffff));
+        g.drawRoundedRectangle(o.expanded(6.0f).translated(0, 0.8f), 5.0f, 0.8f);
+    } else if (!studioPage) {
         /* the transport keys' names, the pad knobs, the pads' names */
         const char *TN[6] = {"A", "B", "THAT FILL", "REC", "STOP", "PLAY"};
         for (int i = 0; i < 6; i++) {
@@ -1286,7 +1504,22 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
                     return true;
             if (juce::Rectangle<float>(56.0f, 66.0f).withCentre({1405.0f, 268.0f}).contains(p))
                 return true;
-            if (!studioPage) {
+            for (int i = 0; i < 3; i++)
+                if (viewKey(i).expanded(4.0f).contains(p))
+                    return true;
+            if (soundPage) {
+                if (box(420, 520, 1080, 900).contains(p))
+                    return true;
+                for (int q = 0; q < NPAD; q++)
+                    if (juce::Rectangle<float>(SND_PW + 6.0f, SND_PH + 6.0f).withCentre(sndPadAt(q)).contains(p))
+                        return true;
+                for (int i = 0; i < NPK; i++)
+                    if (box(shapeX(i) - FW * 0.5f - 3.0f, SHAPE_Y0 - 3.0f, shapeX(i) + FW * 0.5f + 3.0f, SHAPE_Y1 + 3.0f).contains(p))
+                        return true;
+                for (int i = 0; i < 4; i++)
+                    if (juce::Rectangle<float>(62.0f, 46.0f).withCentre({shapeKX(i), SHAPE_KY}).contains(p))
+                        return true;
+            } else if (!studioPage) {
                 for (int q = 0; q < NPAD; q++)
                     if (juce::Rectangle<float>(PAD_BOX * 0.86f, PAD_BOX * 0.86f).withCentre(padAt(q)).contains(p))
                         return true;
@@ -1302,8 +1535,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
             return false;
         };
         juce::Random rnd(4711);
-        const Sec *sc2 = studioPage ? STUDIO_SEC : MAIN_SEC;
-        const int ns2 = studioPage ? (int)std::size(STUDIO_SEC) : (int)std::size(MAIN_SEC);
+        const Sec *sc2 = studioPage ? STUDIO_SEC : soundPage ? SOUND_SEC : MAIN_SEC;
+        const int ns2 = studioPage ? (int)std::size(STUDIO_SEC) : soundPage ? (int)std::size(SOUND_SEC) : (int)std::size(MAIN_SEC);
         auto grain = [&](juce::Point<float> p, float big) {
             if (!face.contains(p) || onPart(p))
                 return;
