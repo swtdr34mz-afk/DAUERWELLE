@@ -46,7 +46,7 @@ static const swtd::TipText kTips[] = {
     { "QUANT", u8"What REC snaps to: 1/8 or 1/16." },
     { "COPY", u8"Copies this pattern into the next free user slot to change it." },
     { "ERASE", u8"Erases the selected pad in this part. Shift: the whole part." },
-    { "STUDIO", u8"The step grid and every pad's mixer at once." },
+    { "SEQ", u8"The step grid and every pad's mixer at once." },
     { "A", u8"Main A. While it plays: the fill first, then A." },
     { "B", u8"Main B. While it plays: the fill first, then B." },
     { "THAT FILL", u8"The fill, from here to the end of the bar, then back." },
@@ -58,5 +58,5 @@ static const swtd::TipText kTips[] = {
     { "33-64", u8"Shows steps 33 to 64." },
     { "OUTS", u8"Off: everything on the main out. On: each pad on its own stereo out (enable them in your DAW)." },
     { "STEP GRID", u8"Click a step on or off. Shift: accent. Alt: ghost. Drag along a row." },
-    { "STUDIO SOUND", u8"Click the name to hit it, click the sound for the list." },
+    { "SEQ SOUND", u8"Click the name to hit it, click the sound for the list." },
 };

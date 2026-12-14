@@ -648,7 +648,7 @@ public:
         else
             panel.proc.command(DauerwelleProcessor::HIT, idx, 0, 0.8f);
     }
-    swtd::Found tip() const { return {nullptr, "STUDIO SOUND"}; }
+    swtd::Found tip() const { return {nullptr, "SEQ SOUND"}; }
 
 private:
     Panel &panel;
@@ -719,7 +719,7 @@ void Panel::build()
         };
     }
     /* the keys under the display */
-    const char *FK[12] = {"PAT-", "PAT+", "TEMPO-", "TEMPO+", "SOUND-", "SOUND+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "STUDIO"};
+    const char *FK[12] = {"PAT-", "PAT+", "TEMPO-", "TEMPO+", "SOUND-", "SOUND+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "SEQ"};
     for (int i = 0; i < 12; i++) {
         auto *b = btnAt(commonParts, juce::Rectangle<float>(FK_W, FK_H).withCentre({fkX(i), FK_Y}), FK[i]);
         switch (i) {
@@ -1207,7 +1207,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     sui::print(g, "HALL", box(1381, 218, 1429, 232), 9.5f);
     /* the keys under the display: their names, the groups */
     {
-        const char *FK[12] = {"-", "+", "-", "+", "-", "+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "STUDIO"};
+        const char *FK[12] = {"-", "+", "-", "+", "-", "+", "KIT", "SWING", "QUANT", "COPY", "ERASE", "SEQ"};
         for (int i = 0; i < 12; i++)
             sui::print(g, FK[i], juce::Rectangle<float>(fkX(i) - 23.0f, FK_Y + FK_H * 0.5f + 2.0f, 46.0f, 13.0f), i < 6 ? 12.0f : 8.5f);
         const char *GN[3] = {"PATTERN", "TEMPO", "SOUND"};
@@ -1259,7 +1259,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
                        juce::Justification::centredLeft, sui::col::printDim);
         sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(640, 905, 1280, 917), 7.5f,
                    juce::Justification::centredLeft, sui::col::printDim, 0.05f);
-        sui::print(g, "STUDIO", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
+        sui::print(g, "SEQ", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
     }
     /* the studio's notes: masking tape on the case, a radio station's sticker */
     /* the maker's tag, bottom right of the face */
