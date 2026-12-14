@@ -1272,22 +1272,93 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
             g.setOpacity(1.0f);
         }
     }
-    /* dust between the parts, a few grains, never on them */
+    /* dust: grains everywhere between the parts, gathered thicker along the plates' edges and in their corners, and
+       hairs - thin fibres lying about, a few curled. Never on a fader, key, pad or the display. */
     {
-        juce::Random rnd(4711);
-        for (int i = 0; i < 200; i++) {
-            juce::Point<float> p(face.getX() + rnd.nextFloat() * face.getWidth(), face.getY() + rnd.nextFloat() * face.getHeight());
-            bool onPart = false;
+        auto onPart = [&](juce::Point<float> p) {
             for (auto &f : COMMON_FADERS)
-                onPart |= box(f.x - FW * 0.5f - 4.0f, f.y0 - 4.0f, f.x + FW * 0.5f + 4.0f, f.y1 + 4.0f).contains(p);
-            for (int q = 0; q < NPAD && !studioPage; q++)
-                onPart |= juce::Rectangle<float>(PAD_BOX, PAD_BOX).withCentre(padAt(q)).contains(p);
-            onPart |= box(360, 176, 900, 350).contains(p) || box(60, 520, 460, 900).contains(p) && !studioPage;
-            if (onPart)
+                if (box(f.x - FW * 0.5f - 3.0f, f.y0 - 3.0f, f.x + FW * 0.5f + 3.0f, f.y1 + 3.0f).contains(p))
+                    return true;
+            if (box(362, 178, 898, 348).contains(p))
+                return true;
+            for (int i = 0; i < 12; i++)
+                if (juce::Rectangle<float>(FK_W + 4.0f, FK_H + 4.0f).withCentre({fkX(i), FK_Y}).contains(p))
+                    return true;
+            if (juce::Rectangle<float>(56.0f, 66.0f).withCentre({1405.0f, 268.0f}).contains(p))
+                return true;
+            if (!studioPage) {
+                for (int q = 0; q < NPAD; q++)
+                    if (juce::Rectangle<float>(PAD_BOX * 0.86f, PAD_BOX * 0.86f).withCentre(padAt(q)).contains(p))
+                        return true;
+                for (int c = 0; c < 3; c++)
+                    for (int r = 0; r < 2; r++)
+                        if (tkey(c, r).reduced(8.0f, 10.0f).contains(p))
+                            return true;
+                for (int i = 0; i < NPK; i++)
+                    if (box(padKX(i) - FW * 0.5f - 3.0f, PAD_FY0 - 3.0f, padKX(i) + FW * 0.5f + 3.0f, PAD_FY1 + 3.0f).contains(p))
+                        return true;
+            } else if (box(66, 520, 1440, 900).contains(p))
+                return true;
+            return false;
+        };
+        juce::Random rnd(4711);
+        const Sec *sc2 = studioPage ? STUDIO_SEC : MAIN_SEC;
+        const int ns2 = studioPage ? (int)std::size(STUDIO_SEC) : (int)std::size(MAIN_SEC);
+        auto grain = [&](juce::Point<float> p, float big) {
+            if (!face.contains(p) || onPart(p))
+                return;
+            const float r = (0.22f + rnd.nextFloat() * 0.4f) * big;
+            const bool dark = rnd.nextFloat() < 0.15f;
+            g.setColour((dark ? juce::Colour(0xff3a342c) : juce::Colour(0xffd2ccc0)).withAlpha(0.18f + 0.35f * rnd.nextFloat()));
+            g.fillEllipse(p.x - r, p.y - r * (0.7f + 0.3f * rnd.nextFloat()), 2 * r, 2 * r);
+        };
+        for (int i = 0; i < 2800; i++)   /* scattered */
+            grain({face.getX() + rnd.nextFloat() * face.getWidth(), face.getY() + rnd.nextFloat() * face.getHeight()}, 1.0f);
+        for (int k = 0; k < ns2; k++) {   /* gathered along each plate's edge, thickest in the lower corners */
+            auto r = box(sc2[k].x0, sc2[k].y0, sc2[k].x1, sc2[k].y1);
+            for (int i = 0; i < 280; i++) {
+                const float t = rnd.nextFloat();
+                const int side = rnd.nextInt(4);
+                const float in = std::pow(rnd.nextFloat(), 2.0f) * 7.0f + 2.0f;
+                juce::Point<float> p = side == 0 ? juce::Point<float>(r.getX() + t * r.getWidth(), r.getY() + in)
+                                     : side == 1 ? juce::Point<float>(r.getX() + t * r.getWidth(), r.getBottom() - in)
+                                     : side == 2 ? juce::Point<float>(r.getX() + in, r.getY() + t * r.getHeight())
+                                                 : juce::Point<float>(r.getRight() - in, r.getY() + t * r.getHeight());
+                grain(p, side == 1 ? 1.2f : 0.9f);
+            }
+            for (int c = 0; c < 2; c++)
+                for (int i = 0; i < 40; i++) {
+                    const float a = rnd.nextFloat() * 1.5708f, d = std::pow(rnd.nextFloat(), 1.5f) * 16.0f + 3.0f;
+                    grain(c == 0 ? juce::Point<float>(r.getX() + std::cos(a) * d, r.getBottom() - std::sin(a) * d)
+                                 : juce::Point<float>(r.getRight() - std::cos(a) * d, r.getBottom() - std::sin(a) * d), 1.1f);
+                }
+        }
+        /* the hairs */
+        for (int i = 0, made = 0; i < 900 && made < 80; i++) {
+            const juce::Point<float> p0(face.getX() + 20.0f + rnd.nextFloat() * (face.getWidth() - 40.0f), face.getY() + 20.0f + rnd.nextFloat() * (face.getHeight() - 40.0f));
+            const float len = 7.0f + std::pow(rnd.nextFloat(), 1.6f) * 30.0f, a = rnd.nextFloat() * 6.2832f;
+            const float curl = (rnd.nextFloat() - 0.5f) * (rnd.nextFloat() < 0.25f ? 3.0f : 1.0f);
+            const juce::Point<float> p3(p0.x + std::cos(a) * len, p0.y + std::sin(a) * len);
+            const juce::Point<float> p1(p0.x + std::cos(a + curl) * len * 0.4f, p0.y + std::sin(a + curl) * len * 0.4f);
+            const juce::Point<float> p2(p3.x - std::cos(a - curl) * len * 0.4f, p3.y - std::sin(a - curl) * len * 0.4f);
+            bool clear = true;
+            for (float t = 0.0f; t <= 1.0f && clear; t += 0.1f) {
+                const float u = 1.0f - t;
+                const juce::Point<float> q = p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t);
+                clear = face.reduced(6.0f).contains(q) && !onPart(q);
+            }
+            if (!clear)
                 continue;
-            float s = 0.25f + rnd.nextFloat() * 0.45f;
-            g.setColour(juce::Colour(0xffcac5ba).withAlpha(0.15f + 0.25f * rnd.nextFloat()));
-            g.fillEllipse(p.x - s, p.y - s, 2 * s, 2 * s);
+            juce::Path h;
+            h.startNewSubPath(p0);
+            h.cubicTo(p1, p2, p3);
+            const bool dark = rnd.nextFloat() < 0.3f;
+            const float w = 0.38f + rnd.nextFloat() * 0.4f;
+            g.setColour(juce::Colour(0x40000000));
+            g.strokePath(h, juce::PathStrokeType(w * 1.2f), juce::AffineTransform::translation(0.4f, 0.6f));
+            g.setColour((dark ? juce::Colour(0xff2e2a26) : juce::Colour(0xffd8d2c6)).withAlpha(0.35f + 0.3f * rnd.nextFloat()));
+            g.strokePath(h, juce::PathStrokeType(w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            made++;
         }
     }
 }
