@@ -156,7 +156,7 @@ void DauerwelleProcessor::setCurrentProgram(int index)
     program = index;
     /* a kit keeps the pattern, the tempo and the outs: they belong to the song, not to the sounds */
     for (int i = 0; i < NPARAMS; i++)
-        if (i != G_PATTERN && i != G_TEMPO && i != G_OUTS && i != G_SWING && i != G_QUANT)
+        if (i != G_PATTERN && i != G_TEMPO && i != G_OUTS && i != G_SEQ && i != G_SWING && i != G_QUANT)
             setValue(i, v[(size_t)i]);
     applySamples(smp);
 }

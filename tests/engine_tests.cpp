@@ -232,6 +232,34 @@ int main(int argc, char **argv)
         CHECK(room[0] > room[1] * 4.0, "GATE '81: the gated room is hardly there (%.1f dB over dry)", 10 * std::log10(room[0] / (room[1] + 1e-12)));
         CHECK(after < 0.001, "GATE '81: still open 100 ms after the gate time (%.4f)", after);
     }
+    /* SEQ MIDI: the host plays, the own sequencer rests - only the host's notes sound */
+    {
+        Engine q;
+        q.prepare(48000, 256);
+        kit(q, 1);
+        q.setParam(G_PATTERN, 0);
+        q.setParam(G_SEQ, 1);
+        Transport t;
+        t.hostRunning = true;
+        t.bpm = 120;
+        std::vector<float> L(256), R(256);
+        float quiet = 0, note = 0;
+        for (int b = 0; b < 48000 * 2 / 256; b++) {
+            q.render(L.data(), R.data(), 256, t);
+            t.ppq += 256 * 2.0 / 48000.0;
+            for (float x : L)
+                quiet = std::max(quiet, std::fabs(x));
+        }
+        q.noteOn(38, 1.0f);
+        for (int b = 0; b < 20; b++) {
+            q.render(L.data(), R.data(), 256, t);
+            for (float x : L)
+                note = std::max(note, std::fabs(x));
+        }
+        CHECK(quiet < 1e-4f, "SEQ MIDI: the own sequencer still plays (%.4f)", quiet);
+        CHECK(note > 0.05f, "SEQ MIDI: a host note does not play (%.4f)", note);
+        CHECK(!q.playing(), "SEQ MIDI: the sequencer still runs");
+    }
     /* your own sample on a pad, at another rate */
     {
         Engine q;

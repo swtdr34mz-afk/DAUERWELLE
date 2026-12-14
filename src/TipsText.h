@@ -48,6 +48,7 @@ static const swtd::TipText kTips[] = {
     { "ERASE", u8"Erases the selected pad in this part. Shift: the whole part." },
     { "PANEL", u8"The machine itself: transport, pads, the selected pad's faders." },
     { "SOUND", u8"Every sound at a glance for the selected pad, its shape faders, choke and your own sample." },
+    { "MIDI", u8"Lit: the own sequencer rests, the pads play only the notes your DAW sends (36 kick, 38 snare ...). Saved with the project." },
     { "SEQ", u8"The step grid and every pad's mixer at once." },
     { "SAMPLE", u8"Your own sample on the selected pad (WAV, AIFF, FLAC)." },
     { "CHOKE", u8"The selected pad's choke group: off, 1, 2. Pads in the same group cut each other off." },

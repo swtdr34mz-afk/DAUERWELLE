@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MIDI key in SEQ: the own sequencer rests and the pads play only the notes the DAW sends. Saved with the project, the display shows MIDI.
 
 ## 1.0.1
 - New SOUND view: every sound at a glance for the selected pad, its shape faders, choke group and your own sample. The view keys PANEL, SOUND and SEQ sit up top.

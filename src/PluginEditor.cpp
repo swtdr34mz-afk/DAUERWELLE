@@ -496,7 +496,7 @@ public:
         t[2] = juce::String(sp + 1).paddedLeft('0', 2) + " " + PAD_NAME[sp] + "  " +
                (smp.isNotEmpty() ? juce::File(smp).getFileNameWithoutExtension().toUpperCase().substring(0, 16)
                                  : juce::String(soundName((int)std::lround(pr.value(padParam(sp, PP_SOUND))))));
-        t[3] = (rec ? juce::String("REC  ") : juce::String()) +
+        t[3] = (pr.value(G_SEQ) > 0.5f ? juce::String("MIDI  ") : juce::String()) + (rec ? juce::String("REC  ") : juce::String()) +
                (host ? juce::String((int)std::lround(pr.hostBpm.load())) + " HOST" : juce::String((int)std::lround(pr.value(G_TEMPO))) + " BPM");
         phase = (float)std::fmod(tn * 0.35, 1.0);
         bool ch = std::abs(phase - drawnPhase) > 0.02f || stepNow != drawnStep;
@@ -993,6 +993,17 @@ void Panel::build()
             po->endChangeGesture();
             touch(G_OUTS);
         };
+        auto *sq = btnAt(studioParts, r(10).translated(80.0f, 0), "MIDI");   /* INT / MIDI: the host's notes only */
+        auto *ps = param(G_SEQ);
+        sq->prmp = ps;
+        sq->lit = [ps] { return ps->getValue() > 0.5f ? 1.0f : 0.0f; };
+        sq->press = [this, ps](bool d, const juce::ModifierKeys &) {
+            if (!d) return;
+            ps->beginChangeGesture();
+            ps->setValueNotifyingHost(ps->getValue() > 0.5f ? 0.0f : 1.0f);
+            ps->endChangeGesture();
+            touch(G_SEQ);
+        };
         for (int p = 0; p < NPAD; p++) {
             const float y = ST_Y0 + ST_ROW * (float)p;
             add<RowName>(studioParts, *this, p)->setBounds(box(72, y, 290, y + ST_ROW).toNearestInt());
@@ -1464,9 +1475,9 @@ void Panel::renderBackground(juce::Graphics &g, int pageView)
                        juce::Justification::centredLeft, sui::col::printDim);
         }
     } else {
-        const char *TN[10] = {"A", "B", "FILL", "REC", "STOP", "PLAY", "LEN -", "LEN +", "PAGE", "OUTS"};
-        for (int i = 0; i < 10; i++) {
-            float x = 110.0f + 58.0f * (float)i + (i >= 6 ? 20.0f : 0.0f) + (i >= 8 ? 20.0f : 0.0f) + (i >= 9 ? 20.0f : 0.0f);
+        const char *TN[11] = {"A", "B", "FILL", "REC", "STOP", "PLAY", "LEN -", "LEN +", "PAGE", "OUTS", "MIDI"};
+        for (int i = 0; i < 11; i++) {
+            float x = 110.0f + 58.0f * (float)i + (i >= 6 ? 20.0f : 0.0f) + (i >= 8 ? 20.0f : 0.0f) + (i >= 9 ? 20.0f : 0.0f) + (i >= 10 ? 20.0f : 0.0f);
             sui::print(g, TN[i], juce::Rectangle<float>(x - 30.0f, 576.0f, 60.0f, 12.0f), 8.0f, juce::Justification::centred, sui::col::printDim);
         }
         for (int i = 0; i < NPK; i++)

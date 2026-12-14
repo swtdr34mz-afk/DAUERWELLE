@@ -27,3 +27,4 @@ P(T_PUNCH,   "t_punch",  "Punch",         0.0f, 1.0f, 0.3f,  C)   /* the bus com
 P(T_HISS,    "t_hiss",   "Hiss",          0.0f, 1.0f, 0.0f,  C)   /* tape hiss */
 P(T_LOFI,    "t_lofi",   "Lo-Fi",         0.0f, 1.0f, 0.0f,  C)   /* an 80s sampler: fewer bits, a lower rate */
 P(G_OUTS,    "outs",     "Outs",          0.0f, 1.0f, 0.0f,  S)   /* MIX / SPLIT (each pad its own stereo out) */
+P(G_SEQ,     "seq",      "Sequencer",     0.0f, 1.0f, 0.0f,  S)   /* INT / MIDI: MIDI - the pads only play the notes the host sends */
