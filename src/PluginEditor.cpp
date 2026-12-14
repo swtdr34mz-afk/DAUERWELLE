@@ -1249,9 +1249,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     }
     /* the studio's notes: masking tape on the case, a radio station's sticker */
     sui::tornSticker(g, juce::ImageCache::getFromMemory(BinaryData::errorkitlogo_jpg, BinaryData::errorkitlogo_jpgSize),
-                     box(1196, 44, 1286, 134), 0.06f, 31);
+                     box(1176, 18, 1326, 168), 0.07f, 31);
     sui::tape(g, box(500, 904, 770, 925), 0.012f, "KICK > CH1   SNARE > CH2", 11);
-    sui::sticker(g, {1350.0f, 92.0f}, 64.0f, 84);
     /* the maker's tag, bottom right of the face */
     {
         auto tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
