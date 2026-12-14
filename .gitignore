@@ -1,0 +1,4 @@
+out/
+build*/
+*.wav
+!res/kit/*.wav
