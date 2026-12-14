@@ -526,8 +526,7 @@ struct Engine::Impl {
     }
     double stepBeat(long g) const   /* the beat a step plays on, with the swing */
     {
-        static const float SW[4] = {0.5f, 0.54f, 0.58f, 0.62f};
-        const float sw = SW[std::max(0, std::min(3, (int)std::lround(p[G_SWING])))];
+        const float sw = 0.5f + 0.25f * clampf(p[G_SWING], 0.0f, 1.0f);
         double b = (double)g * 0.25;
         if (g & 1)
             b += (sw - 0.5f) * 0.5;
@@ -990,11 +989,7 @@ void paramText(int i, float v, char *out, int n)
     }
     switch (i) {
     case G_TEMPO: std::snprintf(out, (size_t)n, "%d BPM", (int)std::lround(v)); return;
-    case G_SWING: {
-        static const char *s[4] = {"OFF", "54%", "58%", "62%"};
-        std::snprintf(out, (size_t)n, "%s", s[std::max(0, std::min(3, (int)std::lround(v)))]);
-        return;
-    }
+    case G_SWING: std::snprintf(out, (size_t)n, "%d %%", (int)std::lround(50.0f + 25.0f * v)); return;
     case G_QUANT: std::snprintf(out, (size_t)n, "%s", std::lround(v) == 0 ? "1/8" : "1/16"); return;
     case G_PATTERN: {
         int q = (int)std::lround(v);

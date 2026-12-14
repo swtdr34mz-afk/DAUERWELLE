@@ -42,7 +42,7 @@ static const swtd::TipText kTips[] = {
     { "SOUND-", u8"The selected pad's previous sound." },
     { "SOUND+", u8"The selected pad's next sound." },
     { "KIT", u8"The kits: the SIGNATURE ones, yours, save the current one." },
-    { "SWING", u8"Off, 54, 58, 62 percent." },
+    { "SWING", u8"The key: off, 54, 58, 62 percent. The GROOVE fader: anywhere from straight (50) to a heavy shuffle (75)." },
     { "QUANT", u8"What REC snaps to: 1/8 or 1/16." },
     { "COPY", u8"Copies this pattern into the next free user slot to change it." },
     { "ERASE", u8"Erases the selected pad in this part. Shift: the whole part." },

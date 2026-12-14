@@ -22,17 +22,17 @@ constexpr float KD = 54.0f, KD_BIG = 92.0f, KD_PAD = 44.0f, KD_ROW = 34.0f;
 
 /* the sections: their area and title */
 struct Sec { const char *title; float x0, y0, x1, y1; };
-const Sec MAIN_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
+const Sec MAIN_SEC[] = {{"MASTER", 60, 165, 330, 330}, {"GROOVE", 60, 345, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
                         {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"TRANSPORT", 60, 520, 460, 900},
                         {"PADS", 480, 520, 1440, 900}};
-const Sec STUDIO_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
+const Sec STUDIO_SEC[] = {{"MASTER", 60, 165, 330, 330}, {"GROOVE", 60, 345, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
                           {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"", 60, 520, 1440, 900}};
 
 /* the faders: where (the slot's centre x, its top and bottom), what */
 struct FaderAt { int param; float x, y0, y1; const char *name; };
 const FaderAt COMMON_FADERS[] = {
-    {G_VOLUME, 87, 262, 400, "VOLUME"}, {G_PITCH, 141, 262, 400, "PITCH"}, {G_DYN, 195, 262, 400, "DYN"},
-    {G_HUMAN, 249, 262, 400, "HUMAN"},  {G_WIDTH, 303, 262, 400, "WIDTH"},
+    {G_VOLUME, 110, 222, 318, "VOLUME"}, {G_PITCH, 195, 222, 318, "PITCH"}, {G_WIDTH, 280, 222, 318, "WIDTH"},
+    {G_SWING, 110, 394, 492, "SWING"},   {G_HUMAN, 195, 394, 492, "HUMAN"}, {G_DYN, 280, 394, 492, "DYN"},
     {R_SIZE, 968, 222, 318, "SIZE"},     {R_GATE, 1040, 222, 318, "TIME"},  {R_PRE, 1112, 222, 318, "PRE-DLY"},
     {R_TONE, 1184, 222, 318, "TONE"},    {R_MIX, 1256, 222, 318, "MIX"},    {R_REL, 1328, 222, 318, "RELEASE"},
     {T_TAPE, 972, 394, 492, "WOW"},      {T_TONE, 1054, 394, 492, "VHS"},   {T_DRIVE, 1136, 394, 492, "DRIVE"},
@@ -737,7 +737,21 @@ void Panel::build()
         case 6:
             b->press = [this](bool down, const juce::ModifierKeys &) { if (down) kitMenu(); };
             break;
-        case 7: stepper(b, G_SWING, 1); b->lit = [this] { return proc.value(G_SWING) > 0.5f ? 1.0f : 0.0f; }; break;
+        case 7:   /* the original's swing steps: off, 54, 58, 62 % (the GROOVE fader goes anywhere between) */
+            b->prmp = param(G_SWING);
+            b->lit = [this] { return proc.value(G_SWING) > 0.01f ? 1.0f : 0.0f; };
+            b->press = [this](bool down, const juce::ModifierKeys &) {
+                if (!down)
+                    return;
+                static const float ST[4] = {0.0f, 0.16f, 0.32f, 0.48f};
+                const float v = proc.value(G_SWING);
+                int k = 0;
+                while (k < 3 && ST[k] <= v + 0.01f)
+                    k++;
+                proc.setValue(G_SWING, ST[k] <= v + 0.01f ? 0.0f : ST[k]);
+                touch(G_SWING);
+            };
+            break;
         case 8: stepper(b, G_QUANT, 1); break;
         case 9:
             b->press = [this](bool down, const juce::ModifierKeys &) { if (down) copyPattern(); };
@@ -882,7 +896,7 @@ void Panel::stepParam(int prm, int d)
         return;
     const auto &pd = PARAMS[prm];
     float v = std::round(p->convertFrom0to1(p->getValue())) + (float)d;
-    if (pd.kind == I && (prm == G_SWING || prm == G_QUANT || prm == G_PATTERN || prm >= NGLOBAL))   /* (round and round) */
+    if (pd.kind == I && (prm == G_QUANT || prm == G_PATTERN || prm >= NGLOBAL))   /* (round and round) */
         v = v > pd.max ? pd.min : (v < pd.min ? pd.max : v);
     v = juce::jlimit(pd.min, pd.max, v);
     p->beginChangeGesture();

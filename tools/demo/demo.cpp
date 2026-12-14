@@ -42,7 +42,7 @@ int main(int argc, char **argv)
     }
     std::string dir = argc > 1 ? argv[1] : ".";
     const int sr = 48000;
-    static const int PAT[] = {0, 0, 5, 3, 2, 15, 6};
+    static const int PAT[] = {0, 0, 5, 3, 4, 15, 6};
     for (int k = 0; k < numPresets(); k++) {
         Engine e;
         e.prepare(sr, 256);

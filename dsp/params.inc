@@ -5,7 +5,7 @@
 P(G_VOLUME,  "volume",   "Volume",        0.0f, 1.0f, 0.8f,  C)
 P(G_PITCH,   "pitch",    "Kit Pitch",   -12.0f, 12.0f, 0.0f, C)   /* semitones, the whole kit */
 P(G_TEMPO,   "tempo",    "Tempo",        20.0f, 255.0f, 112.0f, C) /* BPM, when the host does not run */
-P(G_SWING,   "swing",    "Swing",         0.0f, 3.0f, 0.0f,  I)   /* OFF, 54, 58, 62 % */
+P(G_SWING,   "swing",    "Swing",         0.0f, 1.0f, 0.0f,  C)   /* 50 % (straight) .. 75 % */
 P(G_QUANT,   "quant",    "Quantize",      0.0f, 1.0f, 1.0f,  I)   /* 1/8, 1/16 */
 P(G_PATTERN, "pattern",  "Pattern",       0.0f, 99.0f, 0.0f, I)   /* 00-49 preset, 50-99 user */
 P(G_DYN,     "dynamics", "Dynamics",      0.0f, 1.0f, 0.7f,  C)   /* dynamic articulation: soft hits darker */
