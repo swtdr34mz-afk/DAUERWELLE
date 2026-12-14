@@ -143,6 +143,7 @@ struct GateVerb {
     int len[NL] = {}, dlen[4] = {};
     float lpS[NL] = {}, fb = 0.8f, damp = 0.3f;
     float gate = 0, hold = 0, det = 0;
+    int rearm = 0;
     float energy = 0;
     int quiet = 0;
     bool asleep = true;
@@ -170,6 +171,7 @@ struct GateVerb {
             x.clear();
         std::fill(lpS, lpS + NL, 0.0f);
         gate = hold = det = energy = 0;
+        rearm = 0;
         quiet = 0;
         asleep = true;
     }
@@ -193,10 +195,19 @@ struct GateVerb {
         pre.push(in);
         float x = pre.tap((int)preSmp);
         /* the gate: opens at a hit, stays GATE TIME, closes in ~15 ms */
-        float a = std::fabs(in);
-        det = a > det ? a : det * 0.9995f;
-        if (a > 0.004f && a > det * 0.5f)
+        /* only a new hit opens it - not the sound's own ringing: the hit must jump well above the recent level, so
+           the gate time counts from the hit and the room is cut off then, however long the snare rings */
+        const float a = std::fabs(in);
+        const bool onset = a > 0.006f && a > det * 2.5f && rearm <= 0;
+        /* the level it listens against: follows the peaks up in ~10 ms, falls slowly (~200 ms) - a ringing tail stays
+           under it, a new hit jumps over it */
+        det = a > det ? det + (a - det) * (1.0f - std::exp(-1.0f / (0.01f * sr))) : det * std::exp(-1.0f / (0.2f * sr));
+        if (rearm > 0)
+            rearm--;
+        if (onset) {
             hold = gateSmp;
+            rearm = (int)(0.03f * sr);
+        }
         float target = 1.0f;
         if (!hall) {
             if (hold > 0) {
@@ -233,8 +244,11 @@ struct GateVerb {
                     h[j + s] = u - v;
                 }
         const float nrm = 0.35355339f;
+        /* gated: when the gate shuts, the room inside dies too (like a Nonlin): the next hit starts a fresh, clean burst
+           instead of opening onto the old tail */
+        const float fbNow = hall ? fb : fb * (0.35f + 0.65f * gate);
         for (int i = 0; i < NL; i++)
-            l[i].push(h[i] * nrm * fb + x * (i & 1 ? 0.5f : -0.5f));
+            l[i].push(h[i] * nrm * fbNow + x * (i & 1 ? 0.5f : -0.5f));
         float L = o[0] + o[2] + o[4] + o[6], R = o[1] + o[3] + o[5] + o[7];
         oL = L * 0.5f * gate;
         oR = R * 0.5f * gate;
@@ -635,7 +649,8 @@ struct Engine::Impl {
         gv.relMs = 8.0f + 200.0f * p[R_REL] * p[R_REL];
         const float preS = clampf(p[R_PRE], 0, 80) * 0.001f * (float)sr;
         const float gateS = p[R_GATE] * 0.001f * (float)sr;
-        const float wet = p[R_MIX] * 1.1f;
+        /* gated: a burst as loud as the drum itself (the 80s sound), the hall sits lower */
+        const float wet = p[R_MIX] * (hall ? 1.1f : 3.5f);
         const float vol = p[G_VOLUME] * p[G_VOLUME] * 1.2f;
         const bool doSplit = split && p[G_OUTS] > 0.5f;
         const float tape = p[T_TAPE], drive = p[T_DRIVE], punch = p[T_PUNCH];

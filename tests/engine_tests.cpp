@@ -205,6 +205,33 @@ int main(int argc, char **argv)
         }
         CHECK(late > 0.05f, "a looping host: silent after the first bar (%.3f)", late);
     }
+    /* GATE '81 gated: one snare - the room stays up for GATE TIME, then it is cut off; the snare's own ringing does
+       not hold it open (it did: the gate re-opened on the tail and sounded like a plain short reverb) */
+    {
+        double room[2] = {0, 0}, after = 0;
+        for (int dry = 0; dry < 2; dry++) {
+            Engine q;
+            q.prepare(48000, 240);
+            kit(q, 1);
+            if (dry)
+                q.setParam(padParam(1, PP_GATE), 0);
+            q.setParam(R_GATE, 300);
+            q.setParam(R_PRE, 0);
+            std::vector<float> L(240), R(240);
+            q.hit(1, 1.0f);
+            for (int b = 0; b < 200; b++) {   /* 1 s in 5 ms blocks */
+                q.render(L.data(), R.data(), 240, Transport());
+                for (float x : L) {
+                    if (b >= 24 && b < 56)
+                        room[dry] += x * x;   /* 120-280 ms */
+                    if (!dry && b >= 80)
+                        after = std::max(after, (double)std::fabs(x));   /* from 400 ms */
+                }
+            }
+        }
+        CHECK(room[0] > room[1] * 4.0, "GATE '81: the gated room is hardly there (%.1f dB over dry)", 10 * std::log10(room[0] / (room[1] + 1e-12)));
+        CHECK(after < 0.001, "GATE '81: still open 100 ms after the gate time (%.4f)", after);
+    }
     /* your own sample on a pad, at another rate */
     {
         Engine q;
