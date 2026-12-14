@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MIDI: note 70 (A#3) plays CRASH again; C3 to B3 are the twelve pads in order.
 
 ## 1.0.3
 - SWTD Link: in D4WN the rack shows the pads and the playing pattern, and the own sequencer stays quiet while D4WN plays the steps

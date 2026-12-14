@@ -531,17 +531,17 @@ int padForNote(int note)
     for (int i = 0; i < NPAD; i++)
         if (PAD_NOTE[i] == note)
             return i;
+    if (note >= 60 && note < 60 + NPAD)   /* the octave C3-B3: the twelve pads in order - before any GM extra */
+        return note - 60;
     switch (note) {   /* the other General MIDI names onto the nearest pad */
     case 35: return 0;
     case 37: case 40: return 1;
     case 43: return 9;
     case 48: return 6;
     case 57: case 52: case 55: return 10;
-    case 51: case 53: case 59: case 54: case 70: case 75: return 11;
+    case 51: case 53: case 59: case 54: case 75: return 11;
     default: break;
     }
-    if (note >= 60 && note < 60 + NPAD)
-        return note - 60;
     return -1;
 }
 } // namespace dw

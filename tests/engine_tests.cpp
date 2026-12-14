@@ -260,6 +260,11 @@ int main(int argc, char **argv)
         CHECK(note > 0.05f, "SEQ MIDI: a host note does not play (%.4f)", note);
         CHECK(!q.playing(), "SEQ MIDI: the sequencer still runs");
     }
+    /* notes 60-71: the twelve pads in order (70 was taken by a GM extra and played PERC instead of CRASH) */
+    for (int i = 0; i < NPAD; i++)
+        CHECK(padForNote(60 + i) == i, "note %d plays pad %d, not pad %d", 60 + i, padForNote(60 + i), i);
+    for (int i = 0; i < NPAD; i++)
+        CHECK(padForNote(PAD_NOTE[i]) == i, "GM note %d plays pad %d, not pad %d", PAD_NOTE[i], padForNote(PAD_NOTE[i]), i);
     /* your own sample on a pad, at another rate */
     {
         Engine q;
