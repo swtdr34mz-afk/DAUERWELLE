@@ -31,17 +31,19 @@ const Sec STUDIO_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 3
 /* the faders: where (the slot's centre x, its top and bottom), what */
 struct FaderAt { int param; float x, y0, y1; const char *name; };
 const FaderAt COMMON_FADERS[] = {
-    {G_VOLUME, 120, 228, 482, "VOLUME"}, {G_PITCH, 195, 228, 482, "KIT PITCH"}, {G_DYN, 270, 228, 482, "DYNAMICS"},
-    {R_SIZE, 1000, 220, 318, "SIZE"},     {R_GATE, 1085, 220, 318, "GATE TIME"}, {R_PRE, 1170, 220, 318, "PRE-DELAY"},
-    {R_TONE, 1255, 220, 318, "TONE"},     {R_MIX, 1340, 220, 318, "MIX"},
-    {T_TAPE, 1010, 396, 492, "WOW"},      {T_TONE, 1120, 396, 492, "VHS TONE"},  {T_DRIVE, 1230, 396, 492, "DRIVE"},
-    {T_PUNCH, 1340, 396, 492, "PUNCH"}};
-constexpr float FW = 46.0f;   /* a fader's width (slot, scale, cap) */
+    {G_VOLUME, 87, 262, 400, "VOLUME"}, {G_PITCH, 141, 262, 400, "PITCH"}, {G_DYN, 195, 262, 400, "DYN"},
+    {G_HUMAN, 249, 262, 400, "HUMAN"},  {G_WIDTH, 303, 262, 400, "WIDTH"},
+    {R_SIZE, 968, 222, 318, "SIZE"},     {R_GATE, 1040, 222, 318, "TIME"},  {R_PRE, 1112, 222, 318, "PRE-DLY"},
+    {R_TONE, 1184, 222, 318, "TONE"},    {R_MIX, 1256, 222, 318, "MIX"},    {R_REL, 1328, 222, 318, "RELEASE"},
+    {T_TAPE, 972, 394, 492, "WOW"},      {T_TONE, 1054, 394, 492, "VHS"},   {T_DRIVE, 1136, 394, 492, "DRIVE"},
+    {T_PUNCH, 1218, 394, 492, "PUNCH"},  {T_HISS, 1300, 394, 492, "HISS"},  {T_LOFI, 1382, 394, 492, "LO-FI"}};
+constexpr float FW = 52.0f;   /* a fader's width (scale, slot, cap) */
 /* the selected pad's knobs (TRANSPORT, bottom): they follow the pad */
-const int PAD_K[5] = {PP_LEVEL, PP_PAN, PP_TUNE, PP_DECAY, PP_GATE};
-const char *const PAD_KN[5] = {"LEVEL", "PAN", "TUNE", "DECAY", "GATE"};
-float padKX(int i) { return 100.0f + 80.0f * (float)i; }
-constexpr float PAD_FY0 = 796.0f, PAD_FY1 = 892.0f;
+constexpr int NPK = 6;
+const int PAD_K[NPK] = {PP_LEVEL, PP_PAN, PP_TUNE, PP_DECAY, PP_GATE, PP_TONE};
+const char *const PAD_KN[NPK] = {"LEVEL", "PAN", "TUNE", "DECAY", "GATE", "TONE"};
+float padKX(int i) { return 98.0f + 62.0f * (float)i; }
+constexpr float PAD_FY0 = 794.0f, PAD_FY1 = 894.0f;
 /* the pads */
 juce::Point<float> padAt(int p) { return {560.0f + 160.0f * (float)(p % 6), p < 6 ? 618.0f : 790.0f}; }
 constexpr float PAD_BOX = 154.0f;
@@ -781,7 +783,7 @@ void Panel::build()
     };
     transport(mainParts, tkey(0, 0), tkey(1, 0), tkey(2, 0), tkey(0, 1), tkey(1, 1), tkey(2, 1));
     /* the selected pad's knobs */
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < NPK; i++) {
         auto *k = placeFader(mainParts, {padParam(0, PAD_K[i]), padKX(i), PAD_FY0, PAD_FY1, PAD_KN[i]});
         const int kk = PAD_K[i];
         k->follow = [this, kk] { return padParam(proc.selectedPad.load(), kk); };
@@ -830,9 +832,9 @@ void Panel::build()
         for (int p = 0; p < NPAD; p++) {
             const float y = ST_Y0 + ST_ROW * (float)p;
             add<RowName>(studioParts, *this, p)->setBounds(box(72, y, 290, y + ST_ROW).toNearestInt());
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < NPK; i++) {
                 auto *k = add<Fader>(studioParts, *this, padParam(p, PAD_K[i]), juce::String(PAD_KN[i]), true);
-                k->setBounds(juce::Rectangle<float>(58.0f, ST_ROW - 2.0f).withCentre({324.0f + 64.0f * (float)i, y + ST_ROW * 0.5f}).toNearestInt());
+                k->setBounds(juce::Rectangle<float>(50.0f, ST_ROW - 2.0f).withCentre({322.0f + 54.0f * (float)i, y + ST_ROW * 0.5f}).toNearestInt());
             }
         }
         add<Grid>(studioParts, *this)->setBounds(box(ST_X0, ST_Y0, ST_X0 + ST_W * 32.0f, ST_Y0 + ST_ROW * 12.0f).toNearestInt());
@@ -1184,7 +1186,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     }
     /* the knobs' dials and names */
     auto faderName = [&](const FaderAt &f) {
-        sui::print(g, f.name, juce::Rectangle<float>(f.x - 44.0f, f.y0 - 16.0f, 88.0f, 13.0f), 9.5f, juce::Justification::centred, sui::col::print, 0.1f);
+        sui::print(g, f.name, juce::Rectangle<float>(f.x - 28.0f, f.y0 - 17.0f, 56.0f, 13.0f), 9.5f, juce::Justification::centred, sui::col::print, 0.05f);
     };
     for (auto &f : COMMON_FADERS)
         faderName(f);
@@ -1221,7 +1223,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         g.setColour(sui::col::print.withAlpha(0.18f));
         g.drawLine(80.0f, 766.0f, 192.0f, 766.0f, 0.8f);
         g.drawLine(328.0f, 766.0f, 440.0f, 766.0f, 0.8f);
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < NPK; i++)
             faderName({0, padKX(i), PAD_FY0, PAD_FY1, PAD_KN[i]});
         for (int p = 0; p < NPAD; p++) {
             auto c = padAt(p);
@@ -1235,8 +1237,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
             float x = 110.0f + 58.0f * (float)i + (i >= 6 ? 20.0f : 0.0f) + (i >= 8 ? 20.0f : 0.0f) + (i >= 9 ? 20.0f : 0.0f);
             sui::print(g, TN[i], juce::Rectangle<float>(x - 30.0f, 576.0f, 60.0f, 12.0f), 8.0f, juce::Justification::centred, sui::col::printDim);
         }
-        for (int i = 0; i < 5; i++)
-            sui::print(g, PAD_KN[i], juce::Rectangle<float>(322.0f + 64.0f * (float)i - 32.0f, ST_Y0 - 1.0f - 14.0f, 64.0f, 12.0f), 8.0f,
+        for (int i = 0; i < NPK; i++)
+            sui::print(g, PAD_KN[i], juce::Rectangle<float>(322.0f + 54.0f * (float)i - 27.0f, ST_Y0 - 1.0f - 14.0f, 54.0f, 12.0f), 8.0f,
                        juce::Justification::centred, sui::col::printDim);
         for (int k = 0; k < 32; k += 4)
             sui::print(g, juce::String(k + 1), juce::Rectangle<float>(ST_X0 + ST_W * (float)k, ST_Y0 - 15.0f, ST_W * 2.0f, 12.0f), 8.0f,

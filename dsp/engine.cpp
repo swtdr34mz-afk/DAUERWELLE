@@ -32,8 +32,8 @@ struct Table {
         for (int pad = 0; pad < NPAD; pad++) {
             char id[16], nm[24];
             const char *pn = PAD_NAME[pad];
-            static const char *const KID[NPP] = {"sound", "level", "pan", "tune", "decay", "gate", "choke"};
-            static const char *const KNM[NPP] = {"Sound", "Level", "Pan", "Tune", "Decay", "Gate Send", "Choke"};
+            static const char *const KID[NPP] = {"sound", "level", "pan", "tune", "decay", "gate", "choke", "tone"};
+            static const char *const KNM[NPP] = {"Sound", "Level", "Pan", "Tune", "Decay", "Gate Send", "Choke", "Tone"};
             for (int k = 0; k < NPP; k++) {
                 std::snprintf(id, sizeof(id), "p%d_%s", pad + 1, KID[k]);
                 std::snprintf(nm, sizeof(nm), "%s %s", pn, KNM[k]);
@@ -47,6 +47,7 @@ struct Table {
                 case PP_DECAY: def = 1.0f; break;
                 case PP_GATE: def = 0.2f; break;
                 case PP_CHOKE: mx = 2; kind = I; break;
+                case PP_TONE: def = 1.0f; break;
                 }
                 p[i++] = mk(id, nm, mn, mx, def, kind);
             }
@@ -104,6 +105,7 @@ struct Voice {
     float lp = 0, lp2 = 0, lpA = 1;       /* dynamics: soft hits darker */
     float fade = 1, fadeMul = 1;          /* a choke or a steal: out in a few ms */
     float age = 0;
+    int wait = 0;                         /* samples before it starts (HUMANIZE) */
 };
 
 /* a delay line, a power of two long */
@@ -185,6 +187,7 @@ struct GateVerb {
         damp = 0.05f + 0.6f * (1.0f - tone);
     }
     /* in: the sum of the sends (mono); the gate's detector listens to it */
+    float relMs = 15.0f;
     void run(float in, float preSmp, float gateSmp, bool hall, float &oL, float &oR)
     {
         pre.push(in);
@@ -201,7 +204,7 @@ struct GateVerb {
                 target = 1.0f;
             } else
                 target = 0.0f;
-            const float att = 1.0f - std::exp(-1.0f / (0.002f * sr)), rel = 1.0f - std::exp(-1.0f / (0.015f * sr));
+            const float att = 1.0f - std::exp(-1.0f / (0.002f * sr)), rel = 1.0f - std::exp(-1.0f / (relMs * 0.001f * sr));
             gate += (target - gate) * (target > gate ? att : rel);
         } else
             gate = 1.0f;
@@ -340,7 +343,7 @@ struct Engine::Impl {
     /* the bus */
     Line tapeL, tapeR;
     float wowPh = 0, flPh = 0, drift = 0, driftTo = 0;
-    float toneL = 0, toneR = 0, hissLp = 0;
+    float toneL = 0, toneR = 0, hissLp = 0, lfPh = 0, lfA = 0, lfB = 0;
     float compEnv = 0;
     float hpL = 0, hpR = 0, hpxL = 0, hpxR = 0;
     /* the hearing protection */
@@ -412,7 +415,7 @@ struct Engine::Impl {
         lock.clear(std::memory_order_release);
     }
 
-    void trigger(int pad, float vel)
+    void trigger(int pad, float vel, int wait = 0)
     {
         if (pad < 0 || pad >= NPAD || vel <= 0.0f)
             return;
@@ -445,6 +448,7 @@ struct Engine::Impl {
         *w = Voice();
         w->on = true;
         w->pad = pad;
+        w->wait = wait;
         double rate = sr;
         const Sample *src = nullptr;
         if (user[pad] && !user[pad]->d.empty()) {
@@ -481,7 +485,8 @@ struct Engine::Impl {
         }
         /* dynamics: soft hits are darker (the original's dynamic articulation) */
         const float open = 1.0f - p[G_DYN] * (1.0f - vel);
-        const float fc = 700.0f * std::pow(28.0f, clampf(open, 0.0f, 1.0f));
+        const float fc = std::min(700.0f * std::pow(28.0f, clampf(open, 0.0f, 1.0f)),
+                                  300.0f * std::pow(70.0f, clampf(p[padParam(pad, PP_TONE)], 0.0f, 1.0f)));
         w->lpA = fc > 0.45f * (float)sr ? 1.0f : 1.0f - std::exp(-2.0f * PI * fc / (float)sr);
     }
 
@@ -507,9 +512,17 @@ struct Engine::Impl {
         const int s = (int)(rel % len);
         stepShown = s;
         const PartSeq &q = pat[curPat].part[part];
+        const float hu = p[G_HUMAN];
         for (int pad = 0; pad < NPAD; pad++)
-            if (q.v[pad][s])
-                trigger(pad, q.v[pad][s] / 127.0f);
+            if (q.v[pad][s]) {
+                float v = q.v[pad][s] / 127.0f;
+                int wait = 0;
+                if (hu > 0.001f) {   /* a drummer: a few ms late now and then, never two hits alike */
+                    v = clampf(v * (1.0f - 0.25f * hu * (rng.bi() * 0.5f + 0.5f)), 0.05f, 1.0f);
+                    wait = (int)((rng.bi() * 0.5f + 0.5f) * hu * 0.012f * (float)sr);
+                }
+                trigger(pad, v, wait);
+            }
     }
     double stepBeat(long g) const   /* the beat a step plays on, with the swing */
     {
@@ -614,6 +627,7 @@ struct Engine::Impl {
 
         const bool hall = p[R_MODE] > 0.5f;
         gv.setup(p[R_SIZE], p[R_GATE], hall, p[R_TONE]);
+        gv.relMs = 8.0f + 200.0f * p[R_REL] * p[R_REL];
         const float preS = clampf(p[R_PRE], 0, 80) * 0.001f * (float)sr;
         const float gateS = p[R_GATE] * 0.001f * (float)sr;
         const float wet = p[R_MIX] * 1.1f;
@@ -627,6 +641,10 @@ struct Engine::Impl {
         const float cAtt = std::exp(-1.0f / (0.008f * (float)sr)), cRel = std::exp(-1.0f / (0.14f * (float)sr));
         const float cThr = 0.6f - 0.5f * punch, cRatio = 1.0f + 5.0f * punch;
         const float hpA = std::exp(-2.0f * PI * 28.0f / (float)sr);
+        const float hissAmt = p[T_HISS], lofi = p[T_LOFI], wid = p[G_WIDTH] * 2.0f;
+        const float lfRate = 44100.0f * std::pow(0.24f, lofi);              /* 44.1 kHz .. ~10.6 kHz */
+        const float lfStep = std::min(1.0f, lfRate / (float)sr);
+        const float lfQ = std::pow(2.0f, 15.0f - 8.0f * lofi);              /* 16 .. 8 bits */
         bool any = false;
         int si = 0;
         for (int i = 0; i < n; i++) {
@@ -637,6 +655,10 @@ struct Engine::Impl {
                 if (!x.on)
                     continue;
                 any = true;
+                if (x.wait > 0) {
+                    x.wait--;
+                    continue;
+                }
                 const int ip = (int)x.pos;
                 if (ip >= x.n - 1 || x.fade < 0.0005f || x.env < 0.0002f) {
                     x.on = false;
@@ -707,10 +729,28 @@ struct Engine::Impl {
                 const float mix = std::min(1.0f, tape * 2.5f);
                 a = a + (wa - a) * mix;
                 b = b + (wb - b) * mix;
+                a = ftanh(a * (1.0f + tape)) / (1.0f + tape * 0.4f);
+                b = ftanh(b * (1.0f + tape)) / (1.0f + tape * 0.4f);
+            }
+            if (hissAmt > 0.001f) {
                 hissLp += (rng.bi() - hissLp) * 0.35f;
-                const float hiss = hissLp * tape * 0.0035f;
-                a = ftanh(a * (1.0f + tape)) / (1.0f + tape * 0.4f) + hiss;
-                b = ftanh(b * (1.0f + tape)) / (1.0f + tape * 0.4f) + hiss * 0.9f;
+                a += hissLp * hissAmt * 0.006f;
+                b += hissLp * hissAmt * 0.0055f;
+            }
+            if (lofi > 0.001f) {   /* the 80s sampler: held samples at a lower rate, fewer bits */
+                lfPh += lfStep;
+                if (lfPh >= 1.0f) {
+                    lfPh -= 1.0f;
+                    lfA = std::round(a * lfQ) / lfQ;
+                    lfB = std::round(b * lfQ) / lfQ;
+                }
+                a = a + (lfA - a) * std::min(1.0f, lofi * 3.0f);
+                b = b + (lfB - b) * std::min(1.0f, lofi * 3.0f);
+            }
+            {   /* the width */
+                const float m = (a + b) * 0.5f, sd = (a - b) * 0.5f * wid;
+                a = m + sd;
+                b = m - sd;
             }
             toneL += (a - toneL) * tA;
             toneR += (b - toneR) * tA;

@@ -970,80 +970,87 @@ void caseWear(juce::Graphics &g, juce::Rectangle<float> face, juce::uint32 seed)
 
 void fader(juce::Graphics &g, juce::Rectangle<float> r, float value, juce::uint32 seed, bool horizontal)
 {
-    /* a slider of the time (the Juno way): a narrow slot in the panel, the scale printed beside it, a small black
-       cap with a white line - pressed on by hand, so each cap sits a hair off and turned, worn on top, dust round it */
+    /* a slider of the 80s (Juno, the mixing desks of the time): a wide slot with a metal lip, a bold scale with its
+       numbers, a chunky black cap with a white line - pressed on by hand, each a hair off and turned, worn on top */
     Rng rv(mixSeed(seed * 13 + 5));
     value = juce::jlimit(0.0f, 1.0f, value);
     const float L = horizontal ? r.getWidth() : r.getHeight();
-    const float capL = horizontal ? juce::jmin(16.0f, L * 0.16f) : juce::jmin(17.0f, L * 0.15f);
-    const float capW = horizontal ? r.getHeight() * 0.9f : juce::jmin(30.0f, r.getWidth() * 0.72f);
+    const float capL = horizontal ? juce::jmin(14.0f, L * 0.2f) : 20.0f;
+    const float capW = horizontal ? r.getHeight() * 0.92f : juce::jmin(34.0f, r.getWidth() * 0.66f);
     const float travel = L - capL - 4.0f;
+    const float sx = horizontal ? 0.0f : r.getX() + r.getWidth() * 0.58f;   /* the slot right of the scale */
     juce::Rectangle<float> slot;
     juce::Point<float> capC;
     if (!horizontal) {
-        slot = juce::Rectangle<float>(4.0f, travel + 2.0f).withCentre({r.getCentreX(), r.getCentreY()});
-        capC = {r.getCentreX() + rv.bi() * 0.9f, r.getY() + 2.0f + capL * 0.5f + (1.0f - value) * travel};
+        slot = juce::Rectangle<float>(7.0f, travel + 6.0f).withCentre({sx, r.getCentreY()});
+        capC = {sx + rv.bi() * 1.0f, r.getY() + 2.0f + capL * 0.5f + (1.0f - value) * travel};
+        /* the scale: bold ticks left of the slot, 0, 5 and 10 with their numbers */
+        const auto f = font(Face::wide, 7.5f);
+        g.setFont(f);
+        for (int i = 0; i <= 10; i++) {
+            const float t = (float)i / 10.0f, y = r.getY() + 2.0f + capL * 0.5f + (1.0f - t) * travel;
+            const bool major = i % 5 == 0;
+            const float x1 = slot.getX() - capW * 0.5f + 12.0f, x0 = x1 - (major ? 9.0f : 5.0f);
+            g.setColour(col::print.withAlpha(major ? 0.9f : 0.6f));
+            g.drawLine(x0, y, x1, y, major ? 1.4f : 1.0f);
+            if (major)
+                g.drawText(juce::String(i), juce::Rectangle<float>(x0 - 14.0f, y - 5.0f, 12.0f, 10.0f), juce::Justification::centredRight, false);
+        }
     } else {
-        slot = juce::Rectangle<float>(travel + 2.0f, 3.5f).withCentre(r.getCentre());
+        slot = juce::Rectangle<float>(travel + 4.0f, 5.0f).withCentre(r.getCentre());
         capC = {r.getX() + 2.0f + capL * 0.5f + value * travel, r.getCentreY() + rv.bi() * 0.6f};
     }
-    /* the scale: 11 ticks, 0, 5 and 10 longer (beside the slot) */
-    g.setColour(col::print.withAlpha(0.55f));
-    for (int i = 0; i <= 10 && !horizontal; i++) {
-        const float t = (float)i / 10.0f, len = (i % 5 == 0) ? 7.0f : 4.0f;
-        if (!horizontal) {
-            const float y = r.getY() + 2.0f + capL * 0.5f + (1.0f - t) * travel;
-            g.drawLine(slot.getX() - 5.0f - len, y, slot.getX() - 5.0f, y, 0.8f);
-        } else {
-            const float x = r.getX() + 2.0f + capL * 0.5f + t * travel;
-            g.drawLine(x, slot.getY() - 4.0f - len * 0.6f, x, slot.getY() - 4.0f, 0.7f);
-        }
-    }
-    /* the slot: dark, its lower lip catching the lamp, dust gathered at the ends */
-    g.setColour(juce::Colour(0xff050506));
-    g.fillRoundedRectangle(slot, 1.6f);
-    g.setColour(juce::Colour(0x22ffffff));
-    if (!horizontal)
-        g.drawLine(slot.getRight() + 0.4f, slot.getY() + 2.0f, slot.getRight() + 0.4f, slot.getBottom() - 2.0f, 0.6f);
-    else
-        g.drawLine(slot.getX() + 2.0f, slot.getBottom() + 0.4f, slot.getRight() - 2.0f, slot.getBottom() + 0.4f, 0.6f);
-    for (int i = 0; i < 6; i++) {
+    /* the slot: a metal lip round a dark channel */
+    g.setColour(juce::Colour(0xff6c6d70));
+    g.fillRoundedRectangle(slot.expanded(1.6f), 2.6f);
+    g.setColour(juce::Colour(0xff2a2b2e));
+    g.drawRoundedRectangle(slot.expanded(1.6f), 2.6f, 0.6f);
+    g.setColour(juce::Colour(0xff040405));
+    g.fillRoundedRectangle(slot, 2.0f);
+    juce::ColourGradient deep(juce::Colour(0x30ffffff), slot.getRight(), slot.getY(), juce::Colour(0x00ffffff), slot.getCentreX(), slot.getCentreY(), false);
+    g.setGradientFill(deep);
+    g.fillRoundedRectangle(slot.reduced(0.8f), 1.6f);
+    for (int i = 0; i < 7; i++) {   /* dust gathered at the slot's ends */
         const bool lo = rv.next() < 0.6f;
-        const float px = horizontal ? (lo ? slot.getX() : slot.getRight()) + rv.bi() * 3.0f : slot.getCentreX() + rv.bi() * 3.0f;
-        const float py = horizontal ? slot.getCentreY() + rv.bi() * 3.0f : (lo ? slot.getBottom() : slot.getY()) + rv.bi() * 3.0f;
-        g.setColour(juce::Colour(0xffcfc8ba).withAlpha(0.25f + 0.3f * rv.next()));
-        g.fillEllipse(px - 0.5f, py - 0.5f, 1.0f, 1.0f);
+        const float px = horizontal ? (lo ? slot.getX() : slot.getRight()) + rv.bi() * 4.0f : slot.getCentreX() + rv.bi() * 3.0f;
+        const float py = horizontal ? slot.getCentreY() + rv.bi() * 3.0f : (lo ? slot.getBottom() : slot.getY()) + rv.bi() * 4.0f;
+        g.setColour(juce::Colour(0xffcfc8ba).withAlpha(0.25f + 0.35f * rv.next()));
+        g.fillEllipse(px - 0.55f, py - 0.55f, 1.1f, 1.1f);
     }
-    /* the cap */
+    /* the cap: chunky, ribbed along its front edge, a shallow hollow on top for the finger */
     juce::Graphics::ScopedSaveState ss(g);
     g.addTransform(juce::AffineTransform::rotation(rv.bi() * 0.025f, capC.x, capC.y));
     auto cap = horizontal ? juce::Rectangle<float>(capL, capW).withCentre(capC) : juce::Rectangle<float>(capW, capL).withCentre(capC);
-    g.setColour(juce::Colour(0x70000000));
-    g.fillRoundedRectangle(cap.translated(0.8f, 2.4f).expanded(0.6f), 2.0f);
-    const auto black = juce::Colour(0xff1c1c1e).withMultipliedBrightness(0.9f + 0.25f * rv.next());
-    juce::ColourGradient side(black.brighter(0.25f), cap.getX(), cap.getY(), black.darker(0.5f), cap.getX(), cap.getBottom(), false);
+    g.setColour(juce::Colour(0x80000000));
+    g.fillRoundedRectangle(cap.translated(1.0f, 3.0f).expanded(0.8f), 2.6f);
+    const auto black = juce::Colour(0xff1b1b1d).withMultipliedBrightness(0.9f + 0.25f * rv.next());
+    juce::ColourGradient side(black.brighter(0.3f), cap.getX(), cap.getY(), black.darker(0.5f), cap.getX(), cap.getBottom(), false);
     g.setGradientFill(side);
-    g.fillRoundedRectangle(cap, 2.0f);
-    auto top = cap.reduced(horizontal ? 1.6f : 2.2f, horizontal ? 2.2f : 1.6f).translated(0, -0.6f);
-    juce::ColourGradient face(black.brighter(0.18f), top.getCentreX(), top.getY(), black.darker(0.1f), top.getCentreX(), top.getBottom(), false);
-    face.addColour(0.5, black.darker(0.15f));   /* a little hollow for the finger */
+    g.fillRoundedRectangle(cap, 2.6f);
+    auto top = cap.reduced(horizontal ? 1.8f : 2.4f, horizontal ? 2.4f : 2.2f).translated(0, -0.8f);
+    juce::ColourGradient face(black.brighter(0.2f), top.getCentreX(), top.getY(), black.brighter(0.02f), top.getCentreX(), top.getBottom(), false);
+    face.addColour(0.45, black.darker(0.2f));
     g.setGradientFill(face);
-    g.fillRoundedRectangle(top, 1.4f);
-    /* the lamp's soft gleam on the upper right, the top rubbed a bit shiny, the white line */
-    g.setColour(juce::Colour(0x26ffffff));
-    g.drawLine(top.getX() + 1.5f, top.getY() + 0.5f, top.getRight() - 1.5f, top.getY() + 0.5f, 0.7f);
-    juce::ColourGradient worn(juce::Colours::white.withAlpha(0.05f + 0.04f * rv.next()), top.getCentreX(), top.getCentreY(), juce::Colours::white.withAlpha(0.0f), top.getRight(), top.getCentreY(), true);
+    g.fillRoundedRectangle(top, 1.8f);
+    /* ribs on the lower lip */
+    g.setColour(juce::Colour(0x30000000));
+    if (!horizontal)
+        for (float x = cap.getX() + 3.0f; x < cap.getRight() - 2.0f; x += 2.2f)
+            g.drawLine(x, cap.getBottom() - 2.4f, x, cap.getBottom() - 0.8f, 0.6f);
+    g.setColour(juce::Colour(0x2cffffff));
+    g.drawLine(top.getX() + 2.0f, top.getY() + 0.5f, top.getRight() - 2.0f, top.getY() + 0.5f, 0.8f);
+    juce::ColourGradient worn(juce::Colours::white.withAlpha(0.05f + 0.05f * rv.next()), top.getCentreX() + rv.bi() * 3.0f, top.getCentreY(), juce::Colours::white.withAlpha(0.0f), top.getRight(), top.getCentreY(), true);
     g.setGradientFill(worn);
-    g.fillRoundedRectangle(top, 1.4f);
-    const auto white = juce::Colour(0xffe8e2d4).withAlpha(0.85f - 0.25f * rv.next());   /* (rubbed off a little on some) */
+    g.fillRoundedRectangle(top, 1.8f);
+    const auto white = juce::Colour(0xffece5d6).withAlpha(0.9f - 0.3f * rv.next());   /* (rubbed off a little on some) */
     g.setColour(white);
     if (!horizontal)
-        g.fillRect(top.getX() + 1.5f, top.getCentreY() - 0.75f, top.getWidth() - 3.0f, 1.5f);
+        g.fillRect(top.getX() + 2.0f, top.getCentreY() - 1.0f, top.getWidth() - 4.0f, 2.0f);
     else
-        g.fillRect(top.getCentreX() - 0.75f, top.getY() + 1.5f, 1.5f, top.getHeight() - 3.0f);
-    if (rv.next() < 0.5f) {   /* a speck of dust on the cap */
+        g.fillRect(top.getCentreX() - 0.9f, top.getY() + 1.5f, 1.8f, top.getHeight() - 3.0f);
+    if (rv.next() < 0.5f) {
         g.setColour(juce::Colour(0xffd8d0c0).withAlpha(0.5f));
-        g.fillEllipse(top.getX() + top.getWidth() * rv.next(), top.getY() + top.getHeight() * rv.next(), 0.9f, 0.9f);
+        g.fillEllipse(top.getX() + top.getWidth() * rv.next(), top.getY() + top.getHeight() * rv.next(), 1.0f, 1.0f);
     }
 }
 

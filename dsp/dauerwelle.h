@@ -28,7 +28,7 @@ enum GlobalId {
 };
 #undef P
 /* each pad's parameters, after the globals */
-enum PadParam { PP_SOUND, PP_LEVEL, PP_PAN, PP_TUNE, PP_DECAY, PP_GATE, PP_CHOKE, NPP };
+enum PadParam { PP_SOUND, PP_LEVEL, PP_PAN, PP_TUNE, PP_DECAY, PP_GATE, PP_CHOKE, PP_TONE, NPP };
 constexpr int NPARAMS = NGLOBAL + NPAD * NPP;
 constexpr int padParam(int pad, int k) { return NGLOBAL + pad * NPP + k; }
 

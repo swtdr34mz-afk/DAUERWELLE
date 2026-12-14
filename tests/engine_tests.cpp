@@ -107,6 +107,10 @@ int main(int argc, char **argv)
     e.setParam(R_MIX, 1);
     e.setParam(R_SIZE, 1);
     e.setParam(R_MODE, 1);
+    e.setParam(T_HISS, 1);
+    e.setParam(T_LOFI, 1);
+    e.setParam(G_WIDTH, 1);
+    e.setParam(G_HUMAN, 1);
     {
         bool fin = true;
         float pk = 0;

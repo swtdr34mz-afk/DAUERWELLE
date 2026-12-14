@@ -5,6 +5,17 @@
 
 static const swtd::TipText kTips[] = {
     { "VOLUME", u8"The whole machine's volume." },
+    { "PITCH", u8"Tunes the whole kit up or down. Down a few semitones: instant vaporwave." },
+    { "DYN", u8"How much softer hits also sound darker, like the original's dynamic articulation." },
+    { "HUMAN", u8"The pattern played by a drummer: hits a few ms late now and then, never two alike." },
+    { "WIDTH", u8"Stereo width: mono at the bottom, wide at the top." },
+    { "TIME", u8"How long the gate stays open after a hit before it slams the room shut. In HALL: the tail's length." },
+    { "PRE-DLY", u8"A short gap before the room answers: keeps the hit punchy." },
+    { "RELEASE", u8"How hard the gate shuts: a slam at the bottom, softer at the top." },
+    { "VHS", u8"The bus's top end: dark like a worn VHS, or open." },
+    { "HISS", u8"Tape hiss under everything." },
+    { "LO-FI", u8"An 80s sampler: fewer bits and a lower rate, gritty at the top." },
+    { "PAD TONE", u8"The selected pad's brightness." },
     { "KIT PITCH", u8"Tunes the whole kit up or down. Down a few semitones: instant vaporwave." },
     { "DYNAMICS", u8"How much softer hits also sound darker, like the original's dynamic articulation." },
     { "SIZE", u8"How big the room behind the drums is." },
