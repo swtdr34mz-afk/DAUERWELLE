@@ -1248,7 +1248,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         sui::print(g, "STUDIO", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
     }
     /* the studio's notes: masking tape on the case, a radio station's sticker */
-    sui::tape(g, box(1020, 64, 1290, 92), -0.025f, "STUDIO B - DON'T TOUCH MY KIT", 7);
+    sui::tornSticker(g, juce::ImageCache::getFromMemory(BinaryData::errorkitlogo_jpg, BinaryData::errorkitlogo_jpgSize),
+                     box(1196, 44, 1286, 134), 0.06f, 31);
     sui::tape(g, box(500, 904, 770, 925), 0.012f, "KICK > CH1   SNARE > CH2", 11);
     sui::sticker(g, {1350.0f, 92.0f}, 64.0f, 84);
     /* the maker's tag, bottom right of the face */

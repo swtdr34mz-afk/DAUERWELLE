@@ -70,6 +70,7 @@ juce_add_binary_data(DwData SOURCES
     fonts/PermanentMarker-Regular.ttf
     fonts/AnonymousPro-Bold.ttf
     res/swtdr34mz-tag.png
+    res/errorkit-logo.jpg
     ${DW_KIT})
 
 set(DW_SOURCES

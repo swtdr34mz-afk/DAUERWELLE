@@ -1054,6 +1054,97 @@ void fader(juce::Graphics &g, juce::Rectangle<float> r, float value, juce::uint3
     }
 }
 
+void tornSticker(juce::Graphics &g, const juce::Image &img, juce::Rectangle<float> r, float angle, juce::uint32 seed)
+{
+    /* a square vinyl sticker with a white border, stuck on a little crooked: its lower right corner torn off (white
+       paper fibres along the tear, a scrap of it left behind), the edges rubbed, a lifted corner casting a shadow */
+    Rng rv(mixSeed(seed));
+    juce::Graphics::ScopedSaveState ss(g);
+    g.addTransform(juce::AffineTransform::rotation(angle, r.getCentreX(), r.getCentreY()));
+    const float cr = r.getWidth() * 0.05f;
+    /* the outline with the tear: a jagged line across the lower right corner */
+    juce::Path outline;
+    const float tx0 = r.getRight() - r.getWidth() * (0.30f + 0.08f * rv.next()), ty1 = r.getBottom() - r.getHeight() * (0.34f + 0.08f * rv.next());
+    outline.startNewSubPath(r.getX() + cr, r.getY());
+    outline.lineTo(r.getRight() - cr, r.getY());
+    outline.quadraticTo(r.getRight(), r.getY(), r.getRight(), r.getY() + cr);
+    outline.lineTo(r.getRight(), ty1);
+    std::vector<juce::Point<float>> tear;
+    const int steps = 14;
+    for (int i = 1; i < steps; i++) {
+        const float t = (float)i / (float)steps;
+        juce::Point<float> p(r.getRight() + (tx0 - r.getRight()) * t, ty1 + (r.getBottom() - ty1) * t);
+        p += juce::Point<float>(rv.bi() * 2.2f, rv.bi() * 2.2f);
+        tear.push_back(p);
+        outline.lineTo(p);
+    }
+    outline.lineTo(tx0, r.getBottom());
+    outline.lineTo(r.getX() + cr, r.getBottom());
+    outline.quadraticTo(r.getX(), r.getBottom(), r.getX(), r.getBottom() - cr);
+    outline.lineTo(r.getX(), r.getY() + cr);
+    outline.quadraticTo(r.getX(), r.getY(), r.getX() + cr, r.getY());
+    outline.closeSubPath();
+    /* a scrap of the torn part still stuck to the case, mostly gone */
+    {
+        juce::Path scrap;
+        scrap.startNewSubPath(r.getRight(), ty1 + (r.getBottom() - ty1) * 0.35f);
+        scrap.lineTo(r.getRight(), r.getBottom() - cr);
+        scrap.lineTo(r.getRight() - r.getWidth() * 0.12f, r.getBottom());
+        scrap.lineTo(r.getRight() - r.getWidth() * 0.2f, r.getBottom() - 2.0f);
+        for (int i = (int)tear.size() - 4; i >= (int)tear.size() / 2 && i >= 0; i--)
+            scrap.lineTo(tear[(size_t)i] + juce::Point<float>(2.5f, 1.5f));
+        scrap.closeSubPath();
+        g.setColour(juce::Colour(0xffd9d3c6).withAlpha(0.5f));
+        g.fillPath(scrap);
+        g.setColour(juce::Colour(0x30000000));
+        g.strokePath(scrap, juce::PathStrokeType(0.5f));
+    }
+    g.setColour(juce::Colour(0x70000000));
+    g.fillPath(outline, juce::AffineTransform::translation(0.8f, 1.6f));
+    /* the white vinyl border, the logo inside it */
+    g.setColour(juce::Colour(0xffeeeae2));
+    g.fillPath(outline);
+    {
+        juce::Graphics::ScopedSaveState s2(g);
+        g.reduceClipRegion(outline);
+        auto in = r.reduced(r.getWidth() * 0.07f);
+        if (img.isValid())
+            g.drawImage(img, in, juce::RectanglePlacement::stretchToFit);
+        g.setColour(juce::Colour(0xffeeeae2));
+        g.setFont(font(Face::heavy, r.getHeight() * 0.11f));
+        g.drawText("ERROR KIT", juce::Rectangle<float>(in.getX() + 3.0f, in.getBottom() - r.getHeight() * 0.17f, in.getWidth(), r.getHeight() * 0.14f),
+                   juce::Justification::centredLeft, false);
+        /* rubbed: the print worn at the edges, specks of the paper showing, a film of dust */
+        for (int i = 0; i < 60; i++) {
+            const bool edge = rv.next() < 0.7f;
+            float x = r.getX() + r.getWidth() * rv.next(), y = r.getY() + r.getHeight() * rv.next();
+            if (edge) {
+                if (rv.next() < 0.5f) x = rv.next() < 0.5f ? r.getX() + rv.next() * 5.0f : r.getRight() - rv.next() * 5.0f;
+                else y = rv.next() < 0.5f ? r.getY() + rv.next() * 5.0f : r.getBottom() - rv.next() * 5.0f;
+            }
+            g.setColour(juce::Colour(0xffe9e3d6).withAlpha(0.2f + 0.5f * rv.next()));
+            const float sz = 0.5f + rv.next() * 1.2f;
+            g.fillEllipse(x, y, sz, sz);
+        }
+        juce::ColourGradient film(juce::Colour(0x18c8c0b0), r.getX(), r.getY(), juce::Colour(0x05c8c0b0), r.getRight(), r.getBottom(), false);
+        g.setGradientFill(film);
+        g.fillRect(r);
+        /* a lifted upper left corner: the lamp catches it */
+        juce::ColourGradient lift(juce::Colour(0x40ffffff), r.getX(), r.getY(), juce::Colour(0x00ffffff), r.getX() + r.getWidth() * 0.18f, r.getY() + r.getHeight() * 0.18f, false);
+        g.setGradientFill(lift);
+        g.fillRect(r);
+    }
+    /* the white paper fibres along the tear */
+    for (size_t i = 0; i + 1 < tear.size(); i++) {
+        g.setColour(juce::Colour(0xfff4f0e8).withAlpha(0.75f));
+        g.drawLine(tear[i].x, tear[i].y, tear[i + 1].x, tear[i + 1].y, 1.3f);
+        if (rv.next() < 0.6f) {
+            g.setColour(juce::Colour(0xfff4f0e8).withAlpha(0.5f));
+            g.drawLine(tear[i].x, tear[i].y, tear[i].x + rv.bi() * 2.0f + 1.0f, tear[i].y + rv.bi() * 2.0f + 1.0f, 0.5f);
+        }
+    }
+}
+
 Resources::~Resources()
 {
     releasePool();

@@ -54,6 +54,7 @@ void sunsetStripe(juce::Graphics &, juce::Rectangle<float> r);
 void knobWear(juce::Graphics &, juce::Point<float> c, float d, juce::uint32 seed);
 void tape(juce::Graphics &, juce::Rectangle<float> r, float angle, const juce::String &text, juce::uint32 seed);
 void sticker(juce::Graphics &, juce::Point<float> c, float d, juce::uint32 seed);
+void tornSticker(juce::Graphics &, const juce::Image &img, juce::Rectangle<float> r, float angle, juce::uint32 seed);
 void caseWear(juce::Graphics &, juce::Rectangle<float> face, juce::uint32 seed);
 void glowText(juce::Graphics &, const juce::String &, juce::Rectangle<float> r, float size, juce::Justification j, float bright = 1.0f);
 } // namespace sui
