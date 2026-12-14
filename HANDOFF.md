@@ -32,12 +32,20 @@
   auf Toms Wunsch wieder entfernt. res/kit/*.wav waren durch .gitignore ausgeschlossen -> Ausnahme ergaenzt.
 - CI gruen (Tests, Linux, Windows inkl. pluginval); Windows-Testversion an Tom geschickt. Feedback steht aus.
 
+## Stand 14.12. nachmittags: RELEASED 1.0.0
+- Snares trocken (keine eingebackenen Hallfahnen, Tail < -60 dB nach 300 ms), Hall kommt spaeter als eigener Schritt.
+- Kits neu: INIT, SIGNATURE Neon Highway, Night Air 1981, Mall Memories, Stadium Ballad (Chrome Teeth, ANALOG Machine geloescht); jedes Pad spielt, was es heisst (Test).
+- MASTER geteilt in MASTER (VOLUME PITCH WIDTH) und GROOVE (SWING-Fader 50-75 %, HUMAN, DYN).
+- FL-Studio-Fix: Pattern-Loop des Hosts (Ruecksprung) -> sequence() erkennt Spruenge, Test "looping host".
+- Mehr Staub (Koerner an Sektionskanten, Haerchen), Aufkleber alle entfernt.
+- Ansichtsknopf heisst SEQ (Standard PANEL | SOUND | SEQ; eine SOUND-Ansicht gibt es noch nicht).
+- Release v1.0.0 mit Win/Mac(.pkg)/Linux; Homepage-Karte + Manual (manuals/dauerwelle, PR #146 der Homepage).
+
 ## Offen
-- Klang abnehmen lassen (Runde 2), danach Kits/Patterns darauf abstimmen (Gate-Sends niedrig, weil Hall eingebacken).
-- GUI-Feinschliff nach Toms Feedback (Massstab BA-55/SAUNA/OBERBUERGERMEISTER), Plugin-GUI-Check-Skill.
-- Pruefliste Plugin-Standard Abschnitt 6: Tooltips aus Manual, Manual auf der Homepage (tools/manuals/content.py),
-  Homepage-Karte (Drum Machines), FUNDING.yml pruefen, pluginval/CI gruen, Mac-Label.
+- Hall nachtraeglich (Toms Wunsch): Kits mit gezielten GATE-'81-Sends abstimmen.
+- Evtl. SOUND-Ansicht nach Standard PANEL | SOUND | SEQ.
+- Tooltips (src/TipsText.h) sind von Hand, nicht per tips.py aus dem Manual erzeugt.
 - MIDI-Noten: GM (36 Kick, 38 Snare ...), 60-71 Pads 1-12.
 
 ## Naechster Schritt
-- Toms Urteil zu Runde 2 einarbeiten, dann PR #1 fertig machen (ready, Mac-Label).
+- Toms Feedback zu 1.0.0 abwarten; Aenderungen als PR mit Notiz unter "## Unreleased".
