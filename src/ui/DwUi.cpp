@@ -718,15 +718,15 @@ void button(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, j
     Rng rv(seed);
     auto hole = r.reduced(r.getWidth() * 0.12f, r.getHeight() * 0.16f);
     hole.removeFromTop(hole.getHeight() * 0.28f);   /* the LED sits above the cap */
-    const float cr = hole.getHeight() * 0.22f;
+    const float cr = juce::jmax(1.2f, hole.getHeight() * 0.07f);   /* square-ish, as the keys of the time */
     ledDot(g, {hole.getCentreX(), r.getY() + r.getHeight() * 0.2f}, juce::jmax(1.8f, r.getHeight() * 0.055f), lit, col::glow);
-    g.setColour(juce::Colour(0xff0b0b0d));
-    g.fillRoundedRectangle(hole.expanded(1.8f), cr + 1.5f);
+    g.setColour(juce::Colour(0xff060607));
+    g.fillRoundedRectangle(hole.expanded(2.0f), cr + 1.0f);
     juce::Graphics::ScopedSaveState turned(g);
     g.addTransform(juce::AffineTransform::rotation(rv.bi() * 0.02f, hole.getCentreX(), hole.getCentreY()));
     auto cap = hole.reduced(1.2f).translated(rv.bi() * 1.3f, rv.bi() * 0.9f + (down ? 1.0f : 0.0f));
     /* forty years: the grey plastic yellowed a little (each its own), the edge grimy */
-    auto c = col::button.withMultipliedBrightness(0.93f + 0.08f * rv.next()).interpolatedWith(juce::Colour(0xff8a7f5e), 0.08f + 0.16f * rv.next());
+    auto c = juce::Colour(0xff2a2b2e).withMultipliedBrightness(0.9f + 0.15f * rv.next()).interpolatedWith(juce::Colour(0xff3a3528), 0.1f + 0.2f * rv.next());
     juce::ColourGradient body(c.brighter(0.2f), cap.getRight(), cap.getY(), c.darker(0.4f), cap.getX(), cap.getBottom(), false);
     g.setGradientFill(body);
     g.fillRoundedRectangle(cap, cr);
