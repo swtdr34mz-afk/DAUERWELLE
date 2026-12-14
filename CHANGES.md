@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- CLAP and CLAP STACK are real hand claps now: a few hands, the body around 1 kHz, a short room. Before, they were thin and fizzy like a hat.
 - MIDI: note 70 (A#3) plays CRASH again; C3 to B3 are the twelve pads in order.
 
 ## 1.0.3

@@ -394,13 +394,20 @@ write('sw_snare_crack', snare_80s(sn_steel, 0.45, wood=2.0, stick=4.0, crack=2.0
 write('sw_snare_rusty', snare_80s(sn_rusty, 0.55, wood=4.0, stick=3.0, crack=1.3))
 
 # ------------------------------------------------------------------------------------------- claps, rims ---
+# a hand clap, 80s drum machine style: a few hands a few ms apart, the body around 1-1.5 kHz, a short room tail -
+# the recorded claps alone were thin and fizzy (they sounded like hats), so they only add the skin's snap on top
 clap_real = mono(fload('xtra_claps/clap_stack_rr1.flac') + fload('xtra_claps/clap_stack_rr2.flac') * 0.8)
-c = eq(pad_to(clap_real, 0.6), ('hp', 300), ('peak', 1200, 1.0, 3), ('high', 7000, 0.7, 3))
-c = comp(c, -18, 4, 2, 80, 4)
-write('sw_clap_dry', trim(soft_end(tape(norm(c, 0), 1.3), 200, 250), 0.6))
-c2 = mono(fload('xtra_claps/clap_stack_rr2.flac') * 1.0 + fload('xtra_claps/clap_stack_rr1.flac') * 0.6)
-c2 = comp(eq(pad_to(c2, 0.6), ('hp', 250), ('peak', 900, 1.0, 3), ('high', 6500, 0.7, 4)), -18, 4, 2, 80, 4)
-write('sw_clap_stack', trim(soft_end(tape(norm(c2, 0), 1.4), 220, 260), 0.6))
+snap = eq(pad_to(clap_real, 0.6), ('hp', 900), ('lp', 5500))
+body = clap(int(0.6 * SR), bursts=4, spacing=0.0098, tail=0.16)
+body = eq(body, ('peak', 1250, 1.2, 4), ('lp', 6000))
+c = norm(body, 0) + norm(snap, 0) * 0.35
+c = comp(eq(c, ('hp', 420), ('peak', 1100, 0.9, 2.5)), -18, 4, 2, 80, 4)
+write('sw_clap_dry', trim(soft_end(tape(norm(c, 0), 1.3), 200, 220), 0.6))
+body2 = clap(int(0.6 * SR), bursts=5, spacing=0.0115, tail=0.22) + np.roll(clap(int(0.6 * SR), bursts=4, spacing=0.009, tail=0.2), int(0.003 * SR), 0) * 0.7
+body2 = eq(body2, ('peak', 1000, 1.0, 4), ('low', 400, 0.7, 2), ('lp', 5500))
+c2 = norm(body2, 0) + norm(snap, 0) * 0.3
+c2 = comp(eq(c2, ('hp', 350)), -18, 4, 2, 80, 4)
+write('sw_clap_stack', trim(soft_end(tape(norm(c2, 0), 1.4), 240, 260), 0.6))
 r = pad_to(tight(rim, 10, 80), 0.45)
 write('sw_rim', trim(tape(norm(comp(eq(r, ('hp', 250), ('high', 7000, 0.7, 3)), -16, 4, 2, 60, 3), 0), 1.3), 0.45))
 
