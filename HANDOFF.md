@@ -27,6 +27,11 @@
   Krepp-Band + Radio-Aufkleber + Gebrauchsspuren; alle Drehregler durch Juno-106-Fader ersetzt (sui::fader, im STUDIO
   waagerecht).
 
+- Danach (09:40-10:15): Fader mit 80s-Look (breite Schlitze, dicke Kappen, Skala 0/5/10), 23 Fader inkl. neuer
+  Parameter HUMAN, WIDTH, Gate RELEASE, HISS, LO-FI, Pad TONE; Taster dunkel/eckig; Pads dunkel; alle Aufkleber/Tapes
+  auf Toms Wunsch wieder entfernt. res/kit/*.wav waren durch .gitignore ausgeschlossen -> Ausnahme ergaenzt.
+- CI gruen (Tests, Linux, Windows inkl. pluginval); Windows-Testversion an Tom geschickt. Feedback steht aus.
+
 ## Offen
 - Klang abnehmen lassen (Runde 2), danach Kits/Patterns darauf abstimmen (Gate-Sends niedrig, weil Hall eingebacken).
 - GUI-Feinschliff nach Toms Feedback (Massstab BA-55/SAUNA/OBERBUERGERMEISTER), Plugin-GUI-Check-Skill.
