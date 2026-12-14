@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
 #include "PluginProcessor.h"
+#include "SwtdLink.h"
 #include "Welcome.h"
 #include "SwtdFolder.h"
 #include "SwtdPresets.h"
@@ -225,7 +226,7 @@ void DauerwelleProcessor::runCommand(const C &c)
     const int pat = (int)std::lround(raw[G_PATTERN]->load());
     switch (c.c) {
     case HIT: engine.hit(c.a, c.x); break;
-    case PLAY: engine.play(true); break;
+    case PLAY: if (!daw.load()) engine.play(true); break;
     case STOP: engine.play(false); engine.allOff(); break;
     case RECORD: engine.setRecord(c.a != 0); break;
     case PART: engine.selectPart(c.a); break;
@@ -305,6 +306,11 @@ void DauerwelleProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
                 t.ppq = *q;
             t.hostRunning = pos->getIsPlaying() && pos->getPpqPosition().hasValue() && wrapperType != wrapperType_Standalone;
         }
+    if (daw.load()) {   /* the host plays the pattern itself (SWTD Link): only the notes it sends sound */
+        t.hostRunning = false;
+        if (engine.playing())
+            engine.play(false);
+    }
     hostRuns = t.hostRunning;
     hostBpm = (float)(t.hostRunning ? t.bpm : 0.0);
     /* the pads' own outs: the buses that are on */
@@ -378,6 +384,27 @@ void DauerwelleProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.removeChild(state.getChildWithName("PATTERNS"), nullptr);
     state.appendChild(pats, nullptr);
     midiLearn.save(state, *this);
+    state.setProperty("daw", daw.load() ? 1 : 0, nullptr);
+    {
+        /* SWTD Link: a host (D4WN) reads the pads, their knobs and the playing pattern from here */
+        std::vector<swtd::link::Voice> vs((size_t)NPAD);
+        const int pi = juce::jlimit(0, NPATTERN - 1, (int)std::lround(value(dw::G_PATTERN)));
+        const int ep = engine.editPart();
+        const auto &ps = engine.pattern(pi).part[ep == dw::MAIN_B ? dw::MAIN_B : dw::MAIN_A];
+        for (int p = 0; p < NPAD; p++) {
+            auto &v = vs[(size_t)p];
+            v.name = dw::PAD_NAME[p];
+            v.note = dw::PAD_NOTE[p];
+            for (int k = 0; k < dw::NPP; k++)
+                if (auto *prm = param(dw::padParam(p, k)))
+                    v.params.add(prm->getName(128));
+            v.length = juce::jlimit(1, dw::NSTEP, (int)ps.length);
+            for (int st = 0; st < v.length; st++)
+                v.steps.push_back((int)ps.v[p][st]);
+        }
+        swtd::link::write(state, vs, "daw");
+        swtd::link::seqView(state, "studio", "1");
+    }
     if (auto xml = state.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -391,6 +418,7 @@ void DauerwelleProcessor::setStateInformation(const void *data, int sizeInBytes)
             uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
             uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
             studio = juce::jlimit(0, 2, (int)state.getProperty("studio", 0));
+            daw = (int)state.getProperty("daw", 0) == 1;
             juce::StringArray smp;
             for (int p = 0; p < NPAD; p++)
                 smp.add(state.getProperty("sample" + juce::String(p + 1)).toString());

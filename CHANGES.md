@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- SWTD Link: in D4WN the rack shows the pads and the playing pattern, and the own sequencer stays quiet while D4WN plays the steps
 
 ## 1.0.2
 - MIDI key in SEQ: the own sequencer rests and the pads play only the notes the DAW sends. Saved with the project, the display shows MIDI.

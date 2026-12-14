@@ -6,6 +6,7 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "ui/DwUi.h"
+#include "SwtdLink.h"
 
 int main(int argc, char **argv)
 {
@@ -16,6 +17,40 @@ int main(int argc, char **argv)
     int view = argc > 4 ? std::atoi(argv[4]) : 0;
     DauerwelleProcessor proc;
     proc.setCurrentProgram(prog);
+    {
+        /* SWTD Link: twelve pads with their knobs and the playing pattern; "daw" quiets the own sequencer */
+        juce::MemoryBlock mb;
+        proc.getStateInformation(mb);
+        auto x = juce::AudioProcessor::getXmlFromBinary(mb.getData(), (int)mb.getSize());
+        auto st = juce::ValueTree::fromXml(*x);
+        auto vs = swtd::link::read(st);
+        int hits = 0;
+        for (auto &v : vs)
+            for (int q : v.steps)
+                hits += q > 0;
+        std::printf("SWTD Link: %d voices, %d hits, %d knobs on pad 1, %s\n", (int)vs.size(), hits,
+                    vs.empty() ? 0 : vs[0].params.size(), swtd::link::dawProperty(st).toRawUTF8());
+        if (vs.size() != 12 || hits == 0 || vs[0].params.size() < 6 || vs[0].note != 36 || swtd::link::dawProperty(st) != "daw") {
+            std::printf("FAIL: SWTD Link\n");
+            return 1;
+        }
+        proc.daw = true;
+        proc.command(DauerwelleProcessor::PLAY);
+        proc.setPlayConfigDetails(0, 2, 48000.0, 512);
+        proc.prepareToPlay(48000.0, 512);
+        juce::AudioBuffer<float> buf(2, 512);
+        float peak = 0.0f;
+        for (int b = 0; b < 100; b++) {
+            juce::MidiBuffer m;
+            proc.processBlock(buf, m);
+            peak = juce::jmax(peak, buf.getMagnitude(0, 512));
+        }
+        if (peak > 0.0f) {
+            std::printf("FAIL: the own sequencer plays while the host has it (peak %f)\n", peak);
+            return 1;
+        }
+        proc.daw = false;
+    }
     {
         proc.setPlayConfigDetails(0, 2, 48000.0, 512);
         proc.prepareToPlay(48000.0, 512);
