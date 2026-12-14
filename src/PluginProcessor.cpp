@@ -1,0 +1,400 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
+#include "PluginProcessor.h"
+#include "Welcome.h"
+#include "SwtdFolder.h"
+#include "SwtdPresets.h"
+
+using namespace dw;
+
+juce::AudioProcessorValueTreeState::ParameterLayout DauerwelleProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    for (int i = 0; i < NPARAMS; i++) {
+        const ParamDef &d = PARAMS[i];
+        juce::ParameterID pid{d.id, 1};
+        if (d.kind == S) {
+            layout.add(std::make_unique<juce::AudioParameterChoice>(pid, d.name, juce::StringArray{"OFF", "ON"}, d.def >= 0.5f ? 1 : 0));
+        } else if (d.kind == I) {
+            juce::StringArray ch;
+            for (int k = (int)d.min; k <= (int)d.max; k++) {
+                char t[32];
+                paramText(i, (float)k, t, sizeof t);
+                ch.add(t);
+            }
+            layout.add(std::make_unique<juce::AudioParameterChoice>(pid, d.name, ch, (int)d.def));
+        } else {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                pid, d.name, juce::NormalisableRange<float>(d.min, d.max), d.def,
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) {
+                    char t[32];
+                    paramText(i, v, t, sizeof t);
+                    return juce::String(t);
+                })));
+        }
+    }
+    return layout;
+}
+
+static juce::AudioProcessor::BusesProperties buses()
+{
+    auto b = juce::AudioProcessor::BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true);
+    for (int p = 0; p < NPAD; p++)
+        b = b.withOutput(juce::String("Pad ") + juce::String(p + 1) + " " + PAD_NAME[p], juce::AudioChannelSet::stereo(), false);
+    return b;
+}
+
+DauerwelleProcessor::DauerwelleProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "DAUERWELLE", createLayout())
+{
+    for (int i = 0; i < NPARAMS; i++)
+        raw.push_back(apvts.getRawParameterValue(paramId(i)));
+    for (auto &l : light)
+        l = 0.0f;
+    formats.registerBasicFormats();
+    welcome::firstRun("DAUERWELLE", false);
+    loadUserPresets();
+    setCurrentProgram(1);   /* (the first SIGNATURE kit when the plugin opens) */
+    setupRemote();
+}
+
+void DauerwelleProcessor::setValue(int i, float v)
+{
+    if (auto *p = param(i))
+        p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(PARAMS[i].min, PARAMS[i].max, v)));
+}
+
+/* the phone remote: the twelve pads, the transport, the bus */
+void DauerwelleProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    for (auto [id, label, group] : {std::tuple{"r_mix", "Gate Mix", "GATE '81"}, {"r_size", "Size", "GATE '81"}, {"r_gate", "Gate Time", "GATE '81"},
+                                    {"t_tape", "Tape", "TAPE"}, {"t_drive", "Drive", "TAPE"}, {"t_punch", "Punch", "TAPE"},
+                                    {"pitch", "Kit Pitch", "MASTER"}, {"volume", "Volume", "MASTER"}})
+        remote.addParam(id, label, group, K::knob);
+    remote.setPresetHooks([this](int d) {
+                              const int n = programCount();
+                              if (n > 0)
+                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                          },
+                          [this] { return getProgramName(program); });
+    remote.start();
+}
+
+/* ----------------------------------------------------------------------------------- programs --- */
+juce::File DauerwelleProcessor::presetFolder() { return swtd::folder::of("DAUERWELLE").getChildFile("Kits"); }
+
+void DauerwelleProcessor::loadUserPresets()
+{
+    userPresets.clear();
+    userCategories.clear();
+    for (auto &f : swtd::presets::files(presetFolder(), "*.dwkit"))
+        if (auto xml = juce::XmlDocument::parse(f)) {
+            if (!xml->hasTagName("DAUERWELLEKIT"))
+                continue;
+            UserPreset u;
+            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.v.resize(NPARAMS);
+            for (int i = 0; i < NPARAMS; i++)
+                u.v[(size_t)i] = juce::jlimit(PARAMS[i].min, PARAMS[i].max, (float)xml->getDoubleAttribute(PARAMS[i].id, PARAMS[i].def));
+            for (int p = 0; p < NPAD; p++)
+                u.samples.add(xml->getStringAttribute("sample" + juce::String(p + 1)));
+            userPresets.push_back(std::move(u));
+            userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
+        }
+}
+
+int DauerwelleProcessor::writePreset(const juce::String &name)
+{
+    auto clean = name.trim().toUpperCase().substring(0, 18);
+    if (clean.isEmpty())
+        return -1;
+    juce::XmlElement xml("DAUERWELLEKIT");
+    xml.setAttribute("name", clean);
+    xml.setAttribute("version", 1);
+    for (int i = 0; i < NPARAMS; i++)
+        xml.setAttribute(PARAMS[i].id, raw[(size_t)i]->load());
+    for (int p = 0; p < NPAD; p++)
+        if (samplePath[(size_t)p].isNotEmpty())
+            xml.setAttribute("sample" + juce::String(p + 1), samplePath[(size_t)p]);
+    auto folder = presetFolder();
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".dwkit")))
+        return -1;
+    loadUserPresets();
+    for (size_t i = 0; i < userPresets.size(); i++)
+        if (userPresets[i].name == clean) {
+            program = numPresets() + (int)i;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+void DauerwelleProcessor::setCurrentProgram(int index)
+{
+    std::vector<float> v((size_t)NPARAMS);
+    juce::StringArray smp;
+    if (index >= 0 && index < numPresets())
+        presetValues(index, v.data());
+    else if (index >= numPresets() && index < programCount()) {
+        v = userPresets[(size_t)(index - numPresets())].v;
+        smp = userPresets[(size_t)(index - numPresets())].samples;
+    } else
+        return;
+    program = index;
+    /* a kit keeps the pattern, the tempo and the outs: they belong to the song, not to the sounds */
+    for (int i = 0; i < NPARAMS; i++)
+        if (i != G_PATTERN && i != G_TEMPO && i != G_OUTS && i != G_SWING && i != G_QUANT)
+            setValue(i, v[(size_t)i]);
+    applySamples(smp);
+}
+
+void DauerwelleProcessor::applySamples(const juce::StringArray &paths)
+{
+    for (int p = 0; p < NPAD; p++) {
+        auto path = paths[p];
+        if (path.isEmpty())
+            clearSample(p);
+        else if (!loadSample(p, juce::File(path)))
+            clearSample(p);
+    }
+}
+
+const juce::String DauerwelleProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < numPresets())
+        return presetName(index);
+    if (index >= numPresets() && index < programCount())
+        return userPresets[(size_t)(index - numPresets())].name;
+    return {};
+}
+
+/* ------------------------------------------------------------------------------------ samples --- */
+bool DauerwelleProcessor::loadSample(int pad, const juce::File &f)
+{
+    if (pad < 0 || pad >= NPAD || !f.existsAsFile())
+        return false;
+    std::unique_ptr<juce::AudioFormatReader> r(formats.createReaderFor(f));
+    if (!r || r->lengthInSamples <= 0 || r->sampleRate < 1000)
+        return false;
+    /* at most 20 s, folded to mono */
+    const int n = (int)juce::jmin<juce::int64>(r->lengthInSamples, (juce::int64)(r->sampleRate * 20.0));
+    juce::AudioBuffer<float> b((int)juce::jmax(1u, r->numChannels), n);
+    r->read(&b, 0, n, 0, true, true);
+    std::vector<float> mono((size_t)n, 0.0f);
+    const float k = 1.0f / (float)b.getNumChannels();
+    for (int c = 0; c < b.getNumChannels(); c++)
+        for (int i = 0; i < n; i++)
+            mono[(size_t)i] += b.getSample(c, i) * k;
+    engine.setSample(pad, mono, r->sampleRate, f.getFileName().toStdString());
+    samplePath[(size_t)pad] = f.getFullPathName();
+    return true;
+}
+
+void DauerwelleProcessor::clearSample(int pad)
+{
+    if (pad < 0 || pad >= NPAD)
+        return;
+    engine.setSample(pad, {}, 0, "");
+    samplePath[(size_t)pad] = {};
+}
+
+/* ----------------------------------------------------------------------------------- commands --- */
+void DauerwelleProcessor::command(Cmd c, int a, int b, float x)
+{
+    const juce::ScopedLock sl(cmdLock);
+    const auto w = fifo.write(1);
+    if (w.blockSize1 > 0)
+        cmds[(size_t)w.startIndex1] = {(int)c, a, b, x};
+}
+
+void DauerwelleProcessor::runCommand(const C &c)
+{
+    const int pat = (int)std::lround(raw[G_PATTERN]->load());
+    switch (c.c) {
+    case HIT: engine.hit(c.a, c.x); break;
+    case PLAY: engine.play(true); break;
+    case STOP: engine.play(false); engine.allOff(); break;
+    case RECORD: engine.setRecord(c.a != 0); break;
+    case PART: engine.selectPart(c.a); break;
+    case FILL: engine.fill(); break;
+    case CLEAR_TRACK: engine.clearTrack(pat, engine.editPart(), c.a); break;
+    case CLEAR_PART: engine.clearPart(pat, engine.editPart()); break;
+    case LENGTH: engine.setLength(pat, engine.editPart(), c.a); break;
+    case STEP: {   /* a: pad, b: step, x: velocity (0: off) */
+        auto &q = engine.pattern(pat).part[engine.editPart()];
+        if (c.a >= 0 && c.a < NPAD && c.b >= 0 && c.b < NSTEP) {
+            q.v[c.a][c.b] = (uint8_t)juce::jlimit(0, 127, (int)std::lround(c.x * 127.0f));
+            engine.copyToUser(pat, pat);   /* (marks it changed) */
+        }
+        break;
+    }
+    case COPY_USER: engine.copyToUser(c.a, c.b); break;
+    default: break;
+    }
+}
+
+/* -------------------------------------------------------------------------------------- audio --- */
+bool DauerwelleProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    for (int i = 1; i < layouts.outputBuses.size(); i++) {
+        auto s = layouts.outputBuses[i];
+        if (!s.isDisabled() && s != juce::AudioChannelSet::stereo())
+            return false;
+    }
+    return layouts.inputBuses.isEmpty();
+}
+
+void DauerwelleProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+    engine.prepare(sampleRate, juce::jmax(16, samplesPerBlock));
+    setLatencySamples(engine.latency());
+    fresh = true;
+}
+
+void DauerwelleProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (midiLearn.handle(m, *this, false))
+        return;
+    if (m.isNoteOn())
+        engine.noteOn(m.getNoteNumber(), m.getFloatVelocity());
+    else if (m.isAllNotesOff() || m.isAllSoundOff())
+        engine.allOff();
+}
+
+void DauerwelleProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    buffer.clear();
+    for (int i = 0; i < NPARAMS; i++) {
+        float v = raw[(size_t)i]->load();
+        if (fresh || v != sent[i]) {
+            engine.setParam(i, v);
+            sent[i] = v;
+        }
+    }
+    fresh = false;
+    {
+        const auto r = fifo.read(fifo.getNumReady());
+        for (int i = 0; i < r.blockSize1; i++)
+            runCommand(cmds[(size_t)(r.startIndex1 + i)]);
+        for (int i = 0; i < r.blockSize2; i++)
+            runCommand(cmds[(size_t)(r.startIndex2 + i)]);
+    }
+    dw::Transport t;
+    if (auto *ph = getPlayHead())
+        if (auto pos = ph->getPosition()) {
+            if (auto bpm = pos->getBpm())
+                t.bpm = *bpm;
+            if (auto q = pos->getPpqPosition())
+                t.ppq = *q;
+            t.hostRunning = pos->getIsPlaying() && pos->getPpqPosition().hasValue() && wrapperType != wrapperType_Standalone;
+        }
+    hostRuns = t.hostRunning;
+    hostBpm = (float)(t.hostRunning ? t.bpm : 0.0);
+    /* the pads' own outs: the buses that are on */
+    float *split[2 * NPAD] = {};
+    for (int p = 0; p < NPAD; p++)
+        if (getBusCount(false) > p + 1) {
+            auto *bus = getBus(false, p + 1);
+            if (bus && bus->isEnabled() && bus->getNumberOfChannels() == 2) {
+                const int ch = getChannelIndexInProcessBlockBuffer(false, p + 1, 0);
+                if (ch + 1 < buffer.getNumChannels()) {
+                    split[2 * p] = buffer.getWritePointer(ch);
+                    split[2 * p + 1] = buffer.getWritePointer(ch + 1);
+                }
+            }
+        }
+    float *L = buffer.getWritePointer(0), *R = buffer.getWritePointer(1);
+    int done = 0;
+    auto run = [&](int to) {
+        float *sp[2 * NPAD];
+        for (int k = 0; k < 2 * NPAD; k++)
+            sp[k] = split[k] ? split[k] + done : nullptr;
+        engine.render(L + done, R + done, to - done, t, sp);
+        t.ppq += (to - done) * t.bpm / 60.0 / getSampleRate();
+        done = to;
+    };
+    for (const auto meta : midi) {
+        int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > done)
+            run(at);
+        handleMidi(meta.getMessage());
+    }
+    if (n > done)
+        run(n);
+    midi.clear();
+    float pl = 0.0f, pr = 0.0f;
+    for (int i = 0; i < n; i++) {
+        pl = juce::jmax(pl, std::abs(L[i]));
+        pr = juce::jmax(pr, std::abs(R[i]));
+    }
+    meterL = juce::jmax(pl, meterL.load() * 0.9f);
+    meterR = juce::jmax(pr, meterR.load() * 0.9f);
+    isPlaying = engine.playing();
+    isRecording = engine.recording();
+    part = engine.currentPart();
+    step = engine.currentStep();
+    queued = engine.queuedPart();
+    for (int p = 0; p < NPAD; p++)
+        light[p] = engine.padLight(p);
+}
+
+/* -------------------------------------------------------------------------------------- state --- */
+void DauerwelleProcessor::getStateInformation(juce::MemoryBlock &destData)
+{
+    auto state = apvts.copyState();
+    state.setProperty("program", program, nullptr);
+    state.setProperty("uiScale", uiScale.load(), nullptr);
+    state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
+    state.setProperty("studio", studio.load(), nullptr);
+    for (int p = 0; p < NPAD; p++)
+        state.setProperty("sample" + juce::String(p + 1), samplePath[(size_t)p], nullptr);
+    /* the patterns you changed */
+    juce::ValueTree pats("PATTERNS");
+    for (int i = 0; i < NPATTERN; i++)
+        if (engine.userEdited(i)) {
+            juce::MemoryBlock mb(&engine.pattern(i), sizeof(PatternData));
+            juce::ValueTree t("P");
+            t.setProperty("n", i, nullptr);
+            t.setProperty("d", mb.toBase64Encoding(), nullptr);
+            pats.appendChild(t, nullptr);
+        }
+    state.removeChild(state.getChildWithName("PATTERNS"), nullptr);
+    state.appendChild(pats, nullptr);
+    midiLearn.save(state, *this);
+    if (auto xml = state.createXml())
+        copyXmlToBinary(*xml, destData);
+}
+
+void DauerwelleProcessor::setStateInformation(const void *data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary(data, sizeInBytes))
+        if (xml->hasTagName(apvts.state.getType())) {
+            auto state = juce::ValueTree::fromXml(*xml);
+            program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
+            uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
+            uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+            studio = (bool)state.getProperty("studio", false);
+            juce::StringArray smp;
+            for (int p = 0; p < NPAD; p++)
+                smp.add(state.getProperty("sample" + juce::String(p + 1)).toString());
+            applySamples(smp);
+            auto pats = state.getChildWithName("PATTERNS");
+            for (auto t : pats) {
+                const int i = (int)t.getProperty("n", -1);
+                juce::MemoryBlock mb;
+                if (i >= 0 && i < NPATTERN && mb.fromBase64Encoding(t.getProperty("d").toString()) && mb.getSize() == sizeof(PatternData)) {
+                    std::memcpy(&engine.pattern(i), mb.getData(), sizeof(PatternData));
+                    engine.copyToUser(i, i);
+                }
+            }
+            midiLearn.load(state, *this);
+            apvts.replaceState(state);
+        }
+}
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new DauerwelleProcessor(); }
