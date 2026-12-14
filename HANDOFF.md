@@ -41,9 +41,15 @@
 - Ansichtsknopf heisst SEQ (Standard PANEL | SOUND | SEQ; eine SOUND-Ansicht gibt es noch nicht).
 - Release v1.0.0 mit Win/Mac(.pkg)/Linux; Homepage-Karte + Manual (manuals/dauerwelle, PR #146 der Homepage).
 
+## Stand 14.12. abends: v1.0.3
+- SOUND-Ansicht (PAD-Tasten, Soundliste nach Art, SHAPE-Fader, CHOKE/LOAD/CLEAR/HIT), Ansichtstasten PANEL | SOUND | SEQ oben im Kopf, Taste 12 unter dem Display = SAMPLE.
+- GATE '81 gated richtig: Gate oeffnet nur bei neuem Schlag (Onset gegen langsamen Peak-Folger), Raum stirbt mit dem Gate (Feedback runter), Burst lauter; Test "GATE '81".
+- Kits: Snares/Claps/Toms mit GATE-Sends, Mall Memories mit kurzem Hall.
+- SEQ-Seite: Taste MIDI (Param G_SEQ, INT/MIDI): eigener Sequencer ruht, nur Host-Noten; Test "SEQ MIDI". Wunsch eines Discord-Users.
+- MIDI: 36-56 GM, 60-71 Pads 1-12 in Reihe (Discord-Frage dazu beantwortet).
+- Manual (Homepage) mit SOUND-Seite und MIDI-Taste ist live.
+
 ## Offen
-- Hall nachtraeglich (Toms Wunsch): Kits mit gezielten GATE-'81-Sends abstimmen.
-- Evtl. SOUND-Ansicht nach Standard PANEL | SOUND | SEQ.
 - Tooltips (src/TipsText.h) sind von Hand, nicht per tips.py aus dem Manual erzeugt.
 - MIDI-Noten: GM (36 Kick, 38 Snare ...), 60-71 Pads 1-12.
 
