@@ -61,13 +61,15 @@ juce_add_plugin(Dauerwelle
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "DAUERWELLE uses Bluetooth to connect Bluetooth MIDI controllers and pads.")
 
+file(GLOB DW_KIT "${CMAKE_CURRENT_SOURCE_DIR}/res/kit/*.wav")
 juce_add_binary_data(DwData SOURCES
     fonts/Michroma-Regular.ttf
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    ${DW_KIT})
 
 set(DW_SOURCES
     swtd-remote/SwtdRemote.cpp

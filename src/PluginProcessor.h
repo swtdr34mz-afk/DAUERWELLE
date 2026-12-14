@@ -99,6 +99,7 @@ private:
     void handleMidi(const juce::MidiMessage &m);
     void setupRemote();
     void applySamples(const juce::StringArray &paths);
+    static BusesProperties buses();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DauerwelleProcessor)
 };

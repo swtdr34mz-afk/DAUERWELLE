@@ -24,10 +24,10 @@ int main(int argc, char **argv)
         for (int b = 0; b < 200; b++) {
             juce::MidiBuffer m;
             if (b == 2)
-                for (int n : {57, 60, 64})
+                for (int n : {36, 38, 42})
                     m.addEvent(juce::MidiMessage::noteOn(1, n, (juce::uint8)100), 10);
             if (b == 150)
-                for (int n : {57, 60, 64})
+                for (int n : {36, 38, 42})
                     m.addEvent(juce::MidiMessage::noteOff(1, n), 0);
             buf.clear();
             proc.processBlock(buf, m);
@@ -38,6 +38,8 @@ int main(int argc, char **argv)
         proc.setStateInformation(st.getData(), (int)st.getSize());
         std::printf("processed: peak %.3f, state %d bytes\n", peak, (int)st.getSize());
     }
+    if (!std::getenv("WELCOME"))
+        welcome::seen("DAUERWELLE");
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
     std::printf("first window: %d x %d\n", ed->getWidth(), ed->getHeight());
     ed->setSize(DauerwellePanel::W, DauerwellePanel::H);
@@ -47,10 +49,13 @@ int main(int argc, char **argv)
             panel = p;
     if (panel && studio)
         panel->setStudio(true);
+    if (std::getenv("LIT"))   /* a few pads just hit, for the picture */
+        for (auto [p, l] : {std::pair{1, 1.0f}, {6, 0.75f}, {3, 0.45f}})
+            proc.light[p] = l;
     if (panel)
         panel->pollAll();
-    /* right-clicks change nothing */
-    if (panel) {
+    /* right-clicks change nothing (RCLICK=1: they open menus, which needs a real desktop) */
+    if (panel && std::getenv("RCLICK")) {
         int changed = 0;
         std::vector<float> before;
         for (int i = 0; i < dw::NPARAMS; i++)

@@ -26,12 +26,12 @@ const Sec MAIN_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 360
                         {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"TRANSPORT", 60, 520, 460, 900},
                         {"PADS", 480, 520, 1440, 900}};
 const Sec STUDIO_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
-                          {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"STUDIO", 60, 520, 1440, 900}};
+                          {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"", 60, 520, 1440, 900}};
 
 /* the knobs: where, what */
 struct KnobAt { int param; float x, y; const char *name; float d; };
 const KnobAt COMMON_KNOBS[] = {
-    {G_VOLUME, 195, 270, "VOLUME", KD_BIG}, {G_PITCH, 125, 430, "KIT PITCH", KD}, {G_DYN, 265, 430, "DYNAMICS", KD},
+    {G_VOLUME, 195, 300, "VOLUME", KD_BIG}, {G_PITCH, 125, 442, "KIT PITCH", KD}, {G_DYN, 265, 442, "DYNAMICS", KD},
     {R_SIZE, 1000, 262, "SIZE", KD},        {R_GATE, 1085, 262, "GATE TIME", KD}, {R_PRE, 1170, 262, "PRE-DELAY", KD},
     {R_TONE, 1255, 262, "TONE", KD},         {R_MIX, 1340, 262, "MIX", KD},
     {T_TAPE, 1010, 438, "WOW", KD},         {T_TONE, 1120, 438, "VHS TONE", KD},  {T_DRIVE, 1230, 438, "DRIVE", KD},
@@ -40,7 +40,7 @@ const KnobAt COMMON_KNOBS[] = {
 const int PAD_K[5] = {PP_LEVEL, PP_PAN, PP_TUNE, PP_DECAY, PP_GATE};
 const char *const PAD_KN[5] = {"LEVEL", "PAN", "TUNE", "DECAY", "GATE"};
 float padKX(int i) { return 100.0f + 80.0f * (float)i; }
-constexpr float PAD_KY = 832.0f;
+constexpr float PAD_KY = 845.0f;
 /* the pads */
 juce::Point<float> padAt(int p) { return {560.0f + 160.0f * (float)(p % 6), p < 6 ? 618.0f : 790.0f}; }
 constexpr float PAD_BOX = 150.0f;
@@ -49,9 +49,9 @@ struct KeyAt { float x; const char *name; };
 const float FK_Y = 438.0f, FK_W = 44.0f, FK_H = 58.0f;
 float fkX(int i) { return 382.0f + 46.0f * (float)i; }
 /* the transport's keys */
-juce::Rectangle<float> tkey(int col, int row) { return juce::Rectangle<float>(116.0f, 92.0f).withCentre({130.0f + 130.0f * (float)col, row == 0 ? 600.0f : 718.0f}); }
+juce::Rectangle<float> tkey(int col, int row) { return juce::Rectangle<float>(116.0f, 92.0f).withCentre({130.0f + 130.0f * (float)col, row == 0 ? 592.0f : 702.0f}); }
 /* STUDIO: the grid */
-constexpr float ST_Y0 = 586.0f, ST_ROW = 26.0f, ST_X0 = 640.0f, ST_W = 24.5f;
+constexpr float ST_Y0 = 614.0f, ST_ROW = 23.3f, ST_X0 = 640.0f, ST_W = 24.5f;
 
 bool hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::RangedAudioParameter *p)
 {
@@ -1057,7 +1057,6 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     /* the lettering and the pinstripe */
     sui::chromeText(g, "DAUERWELLE", box(74, 48, 520, 120), 0.2f);
     sui::print(g, "SYNTHWAVE DRUM MACHINE", box(548, 92, 900, 112), 11.0f, juce::Justification::centredLeft, sui::col::print, 0.4f);
-    sui::print(g, "16 BIT  .  12 VOICES  .  GATE '81", box(1040, 92, 1430, 112), 9.5f, juce::Justification::centredRight, sui::col::printDim, 0.3f);
     sui::sunsetStripe(g, box(70, 128, 1430, 138));
     /* the sections: a darker plate, a thin band around it */
     const Sec *secs = studioPage ? STUDIO_SEC : MAIN_SEC;
@@ -1081,7 +1080,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     /* the knobs' dials and names */
     auto dialFor = [&](const KnobAt &k) {
         auto c = at(k.x, k.y);
-        sui::dial(g, c, k.d, k.d >= KD * 0.95f);
+        sui::dial(g, c, k.d, k.d >= KD_BIG * 0.95f);
         if (k.name[0]) {
             const float off = k.d > KD * 1.3f ? 0.86f : 0.98f;
             sui::print(g, k.name, juce::Rectangle<float>(c.x - 52.0f, c.y - k.d * off - 12.0f, 104.0f, 13.0f), 10.0f,
@@ -1119,7 +1118,10 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
             auto r = tkey(i % 3, i / 3);
             sui::print(g, TN[i], juce::Rectangle<float>(r.getX(), r.getBottom() - 6.0f, r.getWidth(), 14.0f), 10.5f);
         }
-        sui::print(g, "SELECTED PAD", box(70, 768, 450, 782), 9.0f, juce::Justification::centred, sui::col::printDim, 0.3f);
+        sui::print(g, "SELECTED PAD", box(70, 760, 450, 772), 8.5f, juce::Justification::centred, sui::col::printDim, 0.3f);
+        g.setColour(sui::col::print.withAlpha(0.18f));
+        g.drawLine(80.0f, 766.0f, 192.0f, 766.0f, 0.8f);
+        g.drawLine(328.0f, 766.0f, 440.0f, 766.0f, 0.8f);
         for (int i = 0; i < 5; i++)
             dialFor({0, padKX(i), PAD_KY, PAD_KN[i], KD_PAD});
         for (int p = 0; p < NPAD; p++) {
@@ -1140,8 +1142,9 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         for (int k = 0; k < 32; k += 4)
             sui::print(g, juce::String(k + 1), juce::Rectangle<float>(ST_X0 + ST_W * (float)k, ST_Y0 - 15.0f, ST_W * 2.0f, 12.0f), 8.0f,
                        juce::Justification::centredLeft, sui::col::printDim);
-        sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(640, 904 - 2, 1430, 916), 7.5f,
-                   juce::Justification::centredRight, sui::col::printDim, 0.05f);
+        sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(640, 905, 1270, 917), 7.5f,
+                   juce::Justification::centredLeft, sui::col::printDim, 0.05f);
+        sui::print(g, "STUDIO", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
     }
     /* the maker's tag, bottom right of the face */
     {

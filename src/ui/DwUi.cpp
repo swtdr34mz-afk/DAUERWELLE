@@ -646,8 +646,12 @@ void pad(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, bool
             g.fillRoundedRectangle(cap, cr);
         }
         /* thumb shine where the hands go, dirt at the lower edge */
-        g.setColour(juce::Colours::white.withAlpha(0.035f + 0.03f * rv.next()));
-        g.fillEllipse(cap.getCentreX() - cap.getWidth() * 0.26f + rv.bi() * 3.0f, cap.getCentreY() - cap.getHeight() * 0.2f, cap.getWidth() * 0.5f, cap.getHeight() * 0.42f);
+        {
+            const float sx = cap.getCentreX() + rv.bi() * 4.0f, sy = cap.getCentreY() + cap.getHeight() * 0.05f;
+            juce::ColourGradient sh(juce::Colours::white.withAlpha(0.03f + 0.02f * rv.next()), sx, sy, juce::Colours::white.withAlpha(0.0f), sx + cap.getWidth() * 0.4f, sy, true);
+            g.setGradientFill(sh);
+            g.fillRect(cap);
+        }
         juce::ColourGradient dirt(juce::Colour(0x00000000), cap.getX(), cap.getBottom() - cap.getHeight() * 0.22f, juce::Colour(0x30160e08), cap.getX(), cap.getBottom(), false);
         g.setGradientFill(dirt);
         g.fillRect(cap);
@@ -684,8 +688,11 @@ void button(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, j
     g.fillRoundedRectangle(cap, cr);
     g.setColour(juce::Colour(0x34ffffff));
     g.drawLine(cap.getX() + cr, cap.getY() + 0.6f, cap.getRight() - cr, cap.getY() + 0.6f, 0.7f);
-    g.setColour(juce::Colours::white.withAlpha(0.03f + 0.04f * rv.next()));
-    g.fillEllipse(cap.getCentreX() - cap.getWidth() * 0.3f, cap.getCentreY() - cap.getHeight() * 0.25f, cap.getWidth() * 0.6f, cap.getHeight() * 0.5f);
+    {
+        juce::ColourGradient sh(juce::Colours::white.withAlpha(0.025f + 0.025f * rv.next()), cap.getCentreX(), cap.getCentreY(), juce::Colours::white.withAlpha(0.0f), cap.getRight(), cap.getCentreY(), true);
+        g.setGradientFill(sh);
+        g.fillRoundedRectangle(cap, cr);
+    }
 }
 
 void chromeText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r, float slant)
@@ -737,9 +744,9 @@ void sunsetStripe(juce::Graphics &g, juce::Rectangle<float> r)
     const float h = r.getHeight() / 5.0f;
     for (int i = 0; i < 3; i++) {
         auto l = juce::Rectangle<float>(r.getX(), r.getY() + h * (float)(i * 2), r.getWidth(), h);
-        juce::ColourGradient cg(c[i].withAlpha(0.0f), l.getX(), 0, c[i].withMultipliedBrightness(0.85f), l.getX() + l.getWidth() * 0.08f, 0, false);
-        cg.addColour(0.92, c[i].withMultipliedBrightness(0.85f));
-        cg.addColour(1.0, c[i].withAlpha(0.0f));
+        juce::ColourGradient cg(c[i].withAlpha(0.0f), l.getX(), 0, c[i].withAlpha(0.0f), l.getRight(), 0, false);
+        cg.addColour(0.06, c[i].withMultipliedBrightness(0.85f));
+        cg.addColour(0.94, c[i].withMultipliedBrightness(0.85f));
         g.setGradientFill(cg);
         g.fillRect(l);
     }

@@ -4,6 +4,7 @@
 #include "Welcome.h"
 #include "SwtdFolder.h"
 #include "SwtdPresets.h"
+#include "BinaryData.h"
 
 using namespace dw;
 
@@ -36,16 +37,27 @@ juce::AudioProcessorValueTreeState::ParameterLayout DauerwelleProcessor::createL
     return layout;
 }
 
-static juce::AudioProcessor::BusesProperties buses()
+juce::AudioProcessor::BusesProperties DauerwelleProcessor::buses()
 {
-    auto b = juce::AudioProcessor::BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true);
+    auto b = BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true);
     for (int p = 0; p < NPAD; p++)
         b = b.withOutput(juce::String("Pad ") + juce::String(p + 1) + " " + PAD_NAME[p], juce::AudioChannelSet::stereo(), false);
     return b;
 }
 
+/* the SYNTHWAVE sounds, built into the plugin (res/kit) */
+static void embedKit()
+{
+    for (int i = 0; i < NSW; i++) {
+        int size = 0;
+        const char *d = BinaryData::getNamedResource((juce::String(SW_FILE[i]) + "_wav").toRawUTF8(), size);
+        setEmbeddedWav(i, d, (size_t)juce::jmax(0, size));
+    }
+}
+
 DauerwelleProcessor::DauerwelleProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "DAUERWELLE", createLayout())
 {
+    embedKit();
     for (int i = 0; i < NPARAMS; i++)
         raw.push_back(apvts.getRawParameterValue(paramId(i)));
     for (auto &l : light)
