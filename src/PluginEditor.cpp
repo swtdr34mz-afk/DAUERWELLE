@@ -1243,12 +1243,11 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         for (int k = 0; k < 32; k += 4)
             sui::print(g, juce::String(k + 1), juce::Rectangle<float>(ST_X0 + ST_W * (float)k, ST_Y0 - 15.0f, ST_W * 2.0f, 12.0f), 8.0f,
                        juce::Justification::centredLeft, sui::col::printDim);
-        sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(790, 905, 1280, 917), 7.5f,
+        sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(640, 905, 1280, 917), 7.5f,
                    juce::Justification::centredLeft, sui::col::printDim, 0.05f);
         sui::print(g, "STUDIO", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
     }
     /* the studio's notes: masking tape on the case, a radio station's sticker */
-    sui::tape(g, box(500, 904, 770, 925), 0.012f, "KICK > CH1   SNARE > CH2", 11);
     /* the maker's tag, bottom right of the face */
     {
         auto tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
