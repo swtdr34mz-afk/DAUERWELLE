@@ -623,7 +623,7 @@ void pad(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, bool
     /* the cap: hard satin plastic, a bevel round the top, each one a slightly different grey */
     auto cap = hole.translated(dx, dy + (down ? 1.4f : 0.0f));
     const float tone = 0.92f + 0.1f * rv.next();
-    auto plastic = juce::Colour(0xff6b6d71).withMultipliedBrightness(tone).interpolatedWith(juce::Colour(0xff7d7563), 0.1f * rv.next());
+    auto plastic = juce::Colour(0xff1d1e21).withMultipliedBrightness(tone).interpolatedWith(juce::Colour(0xff7d7563), 0.1f * rv.next());
     g.setColour(plastic.darker(0.55f));
     g.fillRoundedRectangle(cap.translated(0, 2.0f), cr);
     juce::ColourGradient body(plastic.brighter(0.14f), cap.getRight(), cap.getY(), plastic.darker(0.22f), cap.getX(), cap.getBottom(), false);
