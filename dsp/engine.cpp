@@ -572,11 +572,17 @@ struct Engine::Impl {
         nowBeat = b0;
         const double b1 = b0 + beatsPerSmp * n;
         /* every step whose (swung) beat falls in [b0, b1) */
-        long g = (long)std::floor(b0 * 4.0) - 1;
+        const long here = (long)std::floor(b0 * 4.0);
+        if (here < lastStep - 1 || here > lastStep + 64) {
+            /* the host jumped - backwards when it loops a bar (FL Studio's pattern mode), or somewhere else: go on from
+               here, the pattern lined up with the host's bars */
+            lastStep = here - 1;
+            const int len = std::max(1, partLen(part));
+            barStart = here - (((here % len) + len) % len);
+        }
+        long g = here - 1;
         if (g <= lastStep)
             g = lastStep + 1;
-        if (g < lastStep - 64 || g > lastStep + 64)   /* a jump: from here */
-            g = (long)std::floor(b0 * 4.0);
         for (; cnt < 64; g++) {
             const double sb = stepBeat(g);
             if (sb >= b1)

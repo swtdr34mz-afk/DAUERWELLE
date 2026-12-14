@@ -182,6 +182,29 @@ int main(int argc, char **argv)
         float pk = runFor(q, 48000 * 2, 333, fin, t);
         CHECK(fin && pk > 0.05f, "host: plays (%.3f)", pk);
     }
+    /* the host loops one bar (FL Studio's pattern mode: the position jumps back to 0): it keeps playing */
+    {
+        Engine q;
+        q.prepare(48000, 256);
+        kit(q, 1);
+        q.setParam(G_PATTERN, 0);
+        Transport t;
+        t.hostRunning = true;
+        t.bpm = 120;
+        std::vector<float> L(256), R(256);
+        float late = 0;
+        const double beatsPerBlock = 256 * 120.0 / 60.0 / 48000.0;
+        for (int b = 0; b < 48000 * 8 / 256; b++) {   /* 8 s = 4 bars, looping bar 1 */
+            q.render(L.data(), R.data(), 256, t);
+            t.ppq += beatsPerBlock;
+            if (t.ppq >= 4.0)
+                t.ppq -= 4.0;
+            if (b * 256 > 48000 * 5)
+                for (float x : L)
+                    late = std::max(late, std::fabs(x));
+        }
+        CHECK(late > 0.05f, "a looping host: silent after the first bar (%.3f)", late);
+    }
     /* your own sample on a pad, at another rate */
     {
         Engine q;
