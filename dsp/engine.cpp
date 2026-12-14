@@ -555,6 +555,11 @@ struct Engine::Impl {
         (void)firstStep;
         cnt = 0;
         const bool host = t.hostRunning;
+        if (p[G_SEQ] > 0.5f) {   /* MIDI: the host's notes play the pads, the own sequencer rests */
+            run = false;
+            wasHost = host;
+            return;
+        }
         double bpm = host ? t.bpm : (double)p[G_TEMPO];
         if (!(bpm > 1.0))
             bpm = 120.0;
@@ -1021,6 +1026,7 @@ void paramText(int i, float v, char *out, int n)
     case R_MODE: std::snprintf(out, (size_t)n, "%s", v > 0.5f ? "HALL" : "GATED"); return;
     case R_GATE: case R_PRE: std::snprintf(out, (size_t)n, "%d ms", (int)std::lround(v)); return;
     case G_OUTS: std::snprintf(out, (size_t)n, "%s", v > 0.5f ? "SPLIT" : "MIX"); return;
+    case G_SEQ: std::snprintf(out, (size_t)n, "%s", v > 0.5f ? "MIDI" : "INT"); return;
     default: break;
     }
     if (pd.kind == S)
