@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.2
 - MIDI key in SEQ: the own sequencer rests and the pads play only the notes the DAW sends. Saved with the project, the display shows MIDI.
 
 ## 1.0.1
