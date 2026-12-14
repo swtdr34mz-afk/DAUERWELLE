@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- SWTD Link: in D4WN the rack shows the pads and the playing pattern, and the own sequencer stays quiet while D4WN plays the steps
 
 ## 1.0.1
 - New SOUND view: every sound at a glance for the selected pad, its shape faders, choke group and your own sample. The view keys PANEL, SOUND and SEQ sit up top.

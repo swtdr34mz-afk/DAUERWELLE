@@ -80,6 +80,7 @@ public:
     std::atomic<bool> uiScaleSet{false};
     std::atomic<int> selectedPad{0};
     std::atomic<int> studio{0};   /* the view: 0 PANEL, 1 SEQ, 2 SOUND */
+    std::atomic<bool> daw{false}; /* SWTD Link: a host (D4WN) plays the pattern, the own sequencer stays quiet */
 
     swtd::remote::Remote remote{"DAUERWELLE", juce::Colour(0xffff2e9a), this};
 
