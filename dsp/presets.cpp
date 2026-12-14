@@ -34,8 +34,8 @@ const Kit KITS[] = {
      {{"KICK PUNCH", 0.85f, 0, 0, 1, 0, 0},     {"SNARE GATED", 0.80f, 0, 0, 1, 0.05f, 0},
       {"CLAP DRY", 0.70f, 0, 0, 1, 0, 0},     {"HAT CLOSED", 0.55f, 1, 0, 1, 0, 1},
       {"HAT CLOSED", 0.45f, 1, -1, 0.5f, 0, 1}, {"HAT OPEN", 0.50f, 1, 0, 1, 0, 1},
-      {"SIM TOM 1", 0.75f, -2, 0, 1, 0, 0},   {"SIM TOM 2", 0.75f, -1, 0, 1, 0, 0},
-      {"SIM TOM 3", 0.75f, 1, 0, 1, 0, 0},    {"SIM TOM 4", 0.75f, 2, 0, 1, 0, 0},
+      {"TOM 81 HI", 0.75f, -2, 0, 1, 0, 0},   {"TOM 81 MID", 0.75f, -1, 0, 1, 0, 0},
+      {"TOM 81 LO", 0.75f, 1, 0, 1, 0, 0},    {"TOM 81 FLOOR", 0.75f, 2, 0, 1, 0, 0},
       {"CRASH", 0.55f, -1, 0, 1, 0, 0},          {"RIDE", 0.50f, 1, 0, 1, 0, 0}},
      0, 0, 0.55f, 320, 8, 0.55f, 0.2f, 0.0f, 0.75f, 0.1f, 0.25f},
     {"SIGNATURE Neon Highway",   /* synthwave: punchy kick, snare and clap stacked, the night toms */
@@ -50,8 +50,8 @@ const Kit KITS[] = {
      {{"KICK DRY", 0.88f, 0, 0, 1, 0, 0},      {"SNARE MIDNIGHT", 0.84f, 0, 0, 1, 0.2f, 0},
       {"RIMSHOT", 0.60f, 0, 0, 1, 0.1f, 0}, {"HAT CLOSED", 0.42f, 1, 0, 1, 0, 1},
       {"HAT CLOSED", 0.36f, 1, -1, 0.5f, 0, 1},  {"HAT OPEN", 0.40f, 1, 0, 0.7f, 0, 1},
-      {"SIM TOM 1", 0.84f, -2, 0, 1, 0.35f, 0}, {"SIM TOM 2", 0.84f, -1, 0, 1, 0.35f, 0},
-      {"SIM TOM 3", 0.86f, 1, 0, 1, 0.35f, 0},  {"SIM TOM 4", 0.88f, 2, 0, 1, 0.35f, 0},
+      {"TOM 81 HI", 0.84f, -2, 0, 1, 0.1f, 0}, {"TOM 81 MID", 0.84f, -1, 0, 1, 0.1f, 0},
+      {"TOM 81 LO", 0.86f, 1, 0, 1, 0.1f, 0},  {"TOM 81 FLOOR", 0.88f, 2, 0, 1, 0.1f, 0},
       {"CRASH", 0.52f, -1, 0, 1, 0, 0},            {"RIDE", 0.42f, 1, 0, 1, 0, 0}},
      0, 0, 0.78f, 360, 6, 0.5f, 0.35f, 0.05f, 0.7f, 0.2f, 0.45f},
     {"SIGNATURE Mall Memories",   /* vaporwave: slow, pitched down, worn tape, a long hall */
@@ -74,8 +74,8 @@ const Kit KITS[] = {
      {{"KICK DEEP", 0.88f, 0, 0, 1, 0, 0},       {"SNARE MIDNIGHT", 0.84f, 0, -1, 1, 0.3f, 0},
       {"SNARE PLATE", 0.60f, 0, 0, 1, 0.3f, 0}, {"HAT CLOSED", 0.42f, 1, 0, 1, 0.05f, 1},
       {"HAT CLOSED", 0.36f, 1, -1, 0.5f, 0, 1},  {"HAT OPEN", 0.40f, 1, 0, 1, 0.1f, 1},
-      {"SIM TOM 1", 0.80f, -2, -1, 1, 0.3f, 0}, {"SIM TOM 2", 0.80f, -1, -1, 1, 0.3f, 0},
-      {"SIM TOM 3", 0.82f, 1, -1, 1, 0.3f, 0},  {"SIM TOM 4", 0.84f, 2, -1, 1, 0.3f, 0},
+      {"TOM 81 HI", 0.80f, -2, -1, 1, 0.1f, 0}, {"TOM 81 MID", 0.80f, -1, -1, 1, 0.1f, 0},
+      {"TOM 81 LO", 0.82f, 1, -1, 1, 0.1f, 0},  {"TOM 81 FLOOR", 0.84f, 2, -1, 1, 0.1f, 0},
       {"CRASH", 0.55f, -1, 0, 1, 0.2f, 0},         {"A TAMBOURINE", 0.42f, 1, 0, 1, 0.2f, 0}},
      0, 1, 0.82f, 850, 18, 0.5f, 0.35f, 0.08f, 0.7f, 0.15f, 0.35f},
     {"ANALOG Machine",   /* the ANALOG engine: every sound synthesized, the machine of the time without the studio */

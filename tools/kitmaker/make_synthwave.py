@@ -364,6 +364,45 @@ write('sw_clap_plate', trim(soft_end(norm(verb(pad_to(c, 2.2), PLATE_BIG, 0.7), 
 r = pad_to(tight(rim, 10, 80), 0.45)
 write('sw_rim', trim(tape(norm(comp(eq(r, ('hp', 250), ('high', 7000, 0.7, 3)), -16, 4, 2, 60, 3), 0), 1.3), 0.45))
 
+# --------------------------------------------------------------------------------- the 81 toms (the classic) ---
+# big real toms, the way the famous early-80s records did them: the close mic with its stick attack, the room mics
+# squashed flat by a listen-mic compressor so the room swells up behind the hit, a gate slamming it shut - and under
+# it a tuned body falling in pitch, the hint of synth that gives the low ones their belly
+def fundamental(x):
+    m = x.mean(1)[int(0.03 * SR): int(0.4 * SR)]
+    spec = np.abs(np.fft.rfft(m * np.hanning(len(m)), 1 << 16))
+    f = np.fft.rfftfreq(1 << 16, 1 / SR)
+    band = (f > 50) & (f < 400)
+    return float(f[band][np.argmax(spec[band])])
+
+def tom81(name, file, length, gate, belly, bite_f, bite, low_f, low, room_amt=0.95):
+    T = f'{name}/center/'
+    n = int(length * SR)
+    close = mono(pad_to(load(T + 'cl/' + file), length))
+    room = pad_to(load(T + 'oh/' + file), length)
+    f0 = fundamental(close)
+    # the close mic: the stick's bite, the body, the boxy middle out
+    c = eq(close, ('hp', 45), ('low', low_f, 0.8, low), ('peak', 450, 1.1, -5), ('peak', bite_f, 1.2, bite), ('high', 8000, 0.7, 2))
+    c = comp(c, -18, 4, 4, 120, 5)
+    # the belly: a tuned body falling into the drum's own pitch
+    t = np.arange(n) / SR
+    body = osc(n, f0 * 1.45, f0, 0.07) * np.exp(-t / (0.25 + 0.35 * belly)) * np.minimum(1, t / 0.002)
+    c = norm(c, 0) + norm(stereo(body), 0) * belly
+    # the room: listen-mic squash, a bright room behind it, the gate
+    r = comp(room, -38, 20, 0.3, 90, 20)
+    r = signal.fftconvolve(mono(r), ROOM81, axes=0)[:n] * 0.6 + r
+    r = norm(r, 0) * gate_env(n, gate, 26)
+    y = norm(c, 0) + r * room_amt
+    y = tape(norm(y, 0), 1.6)
+    y = comp(y, -12, 3, 8, 150, 2)
+    return trim(soft_end(norm(y, 0), gate + 40, 220), length)
+
+ROOM81 = room_ir(1.4, 1.6, 9000, 0.7)
+write('sw_tom81_1', tom81('tom_14', 't14_vl6_rr1.flac', 0.85, 390, 0.12, 3200, 6, 180, 2))
+write('sw_tom81_2', tom81('tom_15', 't15_vl6_rr1.flac', 0.9, 410, 0.18, 2800, 5, 150, 3))
+write('sw_tom81_3', tom81('tom_18', 't18_vl6_rr1.flac', 1.0, 440, 0.32, 2400, 3, 110, 5))
+write('sw_tom81_4', tom81('tom_22', 't22_vl7_rr1.flac', 1.15, 480, 0.45, 2000, 2, 85, 6))
+
 # ------------------------------------------------------------------------------- Simmons-style toms (synth) ---
 def simmons(f0, length=1.6, bend=1.0, verb_amt=0.55):
     n = int(length * SR)
