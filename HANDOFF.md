@@ -20,6 +20,13 @@
   Vorschau geschickt. Snapshot: cmake -DDW_JUCE_DIR=... -DDAUERWELLE_SNAPSHOT=ON, xvfb-run -s "-screen 0 1920x1080x24",
   Env LIT=1 (Pads leuchten), RCLICK=1 (Rechtsklick-Test, braucht echten Desktop).
 
+## Stand 14.12. vormittags (Runden 3-4)
+- Klang: Tom gefaellt der Sound jetzt (nach Runde 4: Kick/Snare aus echten CC0-Drums, Snares holzig mit Nonlin-Gated-
+  Reverb, TOM 81 nur Nahmikro + gestimmter Koerper + Nonlin-Gate; Frankensnare CC0 als zweite Quelle).
+- GUI: Plastikpads mit ungleichem Licht aus dem Spalt (padGlow, je Pad gecacht), alles leicht versetzt/verdreht,
+  Krepp-Band + Radio-Aufkleber + Gebrauchsspuren; alle Drehregler durch Juno-106-Fader ersetzt (sui::fader, im STUDIO
+  waagerecht).
+
 ## Offen
 - Klang abnehmen lassen (Runde 2), danach Kits/Patterns darauf abstimmen (Gate-Sends niedrig, weil Hall eingebacken).
 - GUI-Feinschliff nach Toms Feedback (Massstab BA-55/SAUNA/OBERBUERGERMEISTER), Plugin-GUI-Check-Skill.

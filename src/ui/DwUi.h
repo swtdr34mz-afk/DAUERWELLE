@@ -47,6 +47,8 @@ void pad(juce::Graphics &, juce::Rectangle<float> r, float lit, bool down, bool 
 juce::Image padGlow(juce::Rectangle<float> r, juce::uint32 seed, float scale);   /* the leak round it, full strength */
 void button(juce::Graphics &, juce::Rectangle<float> r, float lit, bool down, juce::uint32 seed);
 void chromeText(juce::Graphics &, const juce::String &, juce::Rectangle<float> r, float slant);
+/* a Juno-style slider in r (the slot, its scale, the cap at value 0..1) */
+void fader(juce::Graphics &, juce::Rectangle<float> r, float value, juce::uint32 seed, bool horizontal = false);
 void sunsetStripe(juce::Graphics &, juce::Rectangle<float> r);
 /* the years: a knob's wear (inside the knob), masking tape with a marker note, a radio sticker, the case's rubbed edges */
 void knobWear(juce::Graphics &, juce::Point<float> c, float d, juce::uint32 seed);

@@ -28,19 +28,20 @@ const Sec MAIN_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 360
 const Sec STUDIO_SEC[] = {{"MASTER", 60, 165, 330, 500},   {"", 350, 165, 910, 360},       {"", 350, 375, 910, 500},
                           {"GATE '81", 930, 165, 1440, 330}, {"TAPE", 930, 345, 1440, 500}, {"", 60, 520, 1440, 900}};
 
-/* the knobs: where, what */
-struct KnobAt { int param; float x, y; const char *name; float d; };
-const KnobAt COMMON_KNOBS[] = {
-    {G_VOLUME, 195, 300, "VOLUME", KD_BIG}, {G_PITCH, 125, 442, "KIT PITCH", KD}, {G_DYN, 265, 442, "DYNAMICS", KD},
-    {R_SIZE, 1000, 262, "SIZE", KD},        {R_GATE, 1085, 262, "GATE TIME", KD}, {R_PRE, 1170, 262, "PRE-DELAY", KD},
-    {R_TONE, 1255, 262, "TONE", KD},         {R_MIX, 1340, 262, "MIX", KD},
-    {T_TAPE, 1010, 438, "WOW", KD},         {T_TONE, 1120, 438, "VHS TONE", KD},  {T_DRIVE, 1230, 438, "DRIVE", KD},
-    {T_PUNCH, 1340, 438, "PUNCH", KD}};
+/* the faders: where (the slot's centre x, its top and bottom), what */
+struct FaderAt { int param; float x, y0, y1; const char *name; };
+const FaderAt COMMON_FADERS[] = {
+    {G_VOLUME, 120, 228, 482, "VOLUME"}, {G_PITCH, 195, 228, 482, "KIT PITCH"}, {G_DYN, 270, 228, 482, "DYNAMICS"},
+    {R_SIZE, 1000, 220, 318, "SIZE"},     {R_GATE, 1085, 220, 318, "GATE TIME"}, {R_PRE, 1170, 220, 318, "PRE-DELAY"},
+    {R_TONE, 1255, 220, 318, "TONE"},     {R_MIX, 1340, 220, 318, "MIX"},
+    {T_TAPE, 1010, 396, 492, "WOW"},      {T_TONE, 1120, 396, 492, "VHS TONE"},  {T_DRIVE, 1230, 396, 492, "DRIVE"},
+    {T_PUNCH, 1340, 396, 492, "PUNCH"}};
+constexpr float FW = 46.0f;   /* a fader's width (slot, scale, cap) */
 /* the selected pad's knobs (TRANSPORT, bottom): they follow the pad */
 const int PAD_K[5] = {PP_LEVEL, PP_PAN, PP_TUNE, PP_DECAY, PP_GATE};
 const char *const PAD_KN[5] = {"LEVEL", "PAN", "TUNE", "DECAY", "GATE"};
 float padKX(int i) { return 100.0f + 80.0f * (float)i; }
-constexpr float PAD_KY = 845.0f;
+constexpr float PAD_FY0 = 796.0f, PAD_FY1 = 892.0f;
 /* the pads */
 juce::Point<float> padAt(int p) { return {560.0f + 160.0f * (float)(p % 6), p < 6 ? 618.0f : 790.0f}; }
 constexpr float PAD_BOX = 154.0f;
@@ -165,6 +166,91 @@ private:
     float d, shown = -1.0f, startY = 0.0f, startV = 0.0f;
     bool right = false;
     juce::String name;
+};
+
+/* ---------------------------------------------------------------------------------- a fader --- */
+class Fader : public juce::Component, public Panel::Live, public juce::SettableTooltipClient
+{
+public:
+    Fader(Panel &p, int prm, juce::String nm, bool horiz = false) : panel(p), index(prm), prmp(p.param(prm)), name(std::move(nm)), horizontal(horiz) {}
+    std::function<int()> follow;
+    void bind(int prm)
+    {
+        if (prm == index)
+            return;
+        index = prm;
+        prmp = panel.param(prm);
+        shown = -1.0f;
+    }
+    void paint(juce::Graphics &g) override
+    {
+        sui::fader(g, getLocalBounds().toFloat(), shown, (juce::uint32)(getX() * 131 + getY() * 7919), horizontal);
+    }
+    void poll() override
+    {
+        if (follow)
+            bind(follow());
+        float v = prmp ? prmp->getValue() : 0.0f;
+        if (v != shown) {
+            shown = v;
+            repaint();
+        }
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        right = hostMenu(*this, e, prmp);
+        if (right || !prmp)
+            return;
+        start = horizontal ? e.position.x : e.position.y;
+        startV = prmp->getValue();
+        prmp->beginChangeGesture();
+        panel.touch(index);
+    }
+    void mouseDrag(const juce::MouseEvent &e) override
+    {
+        if (right || !prmp)
+            return;
+        const float len = (horizontal ? (float)getWidth() : (float)getHeight()) * 0.85f;
+        const float d = horizontal ? e.position.x - start : start - e.position.y;
+        prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + d / (e.mods.isShiftDown() ? len * 4.0f : len)));
+        panel.touch(index);
+    }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        if (right) {
+            right = false;
+            return;
+        }
+        if (prmp)
+            prmp->endChangeGesture();
+    }
+    void mouseDoubleClick(const juce::MouseEvent &) override
+    {
+        if (prmp) {
+            prmp->beginChangeGesture();
+            prmp->setValueNotifyingHost(prmp->getDefaultValue());
+            prmp->endChangeGesture();
+            panel.touch(index);
+        }
+    }
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
+    {
+        if (!prmp)
+            return;
+        prmp->beginChangeGesture();
+        prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, prmp->getValue() + w.deltaY * 0.05f));
+        prmp->endChangeGesture();
+        panel.touch(index);
+    }
+    swtd::Found tip() const { return {prmp, index >= NGLOBAL ? "PAD " + name : name}; }
+
+private:
+    Panel &panel;
+    int index;
+    juce::RangedAudioParameter *prmp;
+    juce::String name;
+    bool horizontal, right = false;
+    float shown = -1.0f, start = 0.0f, startV = 0.0f;
 };
 
 /* ------------------------------------------------------------------------------- a button --- */
@@ -596,11 +682,6 @@ template <class T, class... A> T *Panel::add(std::vector<std::unique_ptr<juce::C
 
 void Panel::build()
 {
-    auto placeKnob = [&](std::vector<std::unique_ptr<juce::Component>> &into, const KnobAt &k) {
-        auto *c = add<Knob>(into, *this, k.param, k.d, juce::String(k.name));
-        c->setBounds(juce::Rectangle<float>(k.d * 1.32f + 14.0f, k.d * 1.32f + 14.0f).withCentre(at(k.x, k.y)).toNearestInt());
-        return c;
-    };
     auto btnAt = [&](std::vector<std::unique_ptr<juce::Component>> &into, juce::Rectangle<float> r, const char *nm) {
         auto *k = add<Btn>(into, juce::String(nm));
         k->setBounds(r.toNearestInt());
@@ -613,8 +694,13 @@ void Panel::build()
                 stepParam(prm, d * (m.isShiftDown() ? 10 : 1));
         };
     };
-    for (auto &k : COMMON_KNOBS)
-        placeKnob(commonParts, k);
+    auto placeFader = [&](std::vector<std::unique_ptr<juce::Component>> &into, const FaderAt &f) {
+        auto *c = add<Fader>(into, *this, f.param, juce::String(f.name));
+        c->setBounds(box(f.x - FW * 0.5f, f.y0, f.x + FW * 0.5f, f.y1).toNearestInt());
+        return c;
+    };
+    for (auto &f : COMMON_FADERS)
+        placeFader(commonParts, f);
     /* the GATED / HALL key in GATE '81 */
     {
         auto *b = btnAt(commonParts, juce::Rectangle<float>(48.0f, 60.0f).withCentre({1405.0f, 268.0f}), "HALL");
@@ -696,7 +782,7 @@ void Panel::build()
     transport(mainParts, tkey(0, 0), tkey(1, 0), tkey(2, 0), tkey(0, 1), tkey(1, 1), tkey(2, 1));
     /* the selected pad's knobs */
     for (int i = 0; i < 5; i++) {
-        auto *k = placeKnob(mainParts, {padParam(0, PAD_K[i]), padKX(i), PAD_KY, PAD_KN[i], KD_PAD});
+        auto *k = placeFader(mainParts, {padParam(0, PAD_K[i]), padKX(i), PAD_FY0, PAD_FY1, PAD_KN[i]});
         const int kk = PAD_K[i];
         k->follow = [this, kk] { return padParam(proc.selectedPad.load(), kk); };
     }
@@ -745,8 +831,8 @@ void Panel::build()
             const float y = ST_Y0 + ST_ROW * (float)p;
             add<RowName>(studioParts, *this, p)->setBounds(box(72, y, 290, y + ST_ROW).toNearestInt());
             for (int i = 0; i < 5; i++) {
-                auto *k = add<Knob>(studioParts, *this, padParam(p, PAD_K[i]), KD_ROW * 0.72f, juce::String(PAD_KN[i]));
-                k->setBounds(juce::Rectangle<float>(ST_ROW + 4.0f, ST_ROW + 4.0f).withCentre({322.0f + 64.0f * (float)i, y + ST_ROW * 0.5f}).toNearestInt());
+                auto *k = add<Fader>(studioParts, *this, padParam(p, PAD_K[i]), juce::String(PAD_KN[i]), true);
+                k->setBounds(juce::Rectangle<float>(58.0f, ST_ROW - 2.0f).withCentre({324.0f + 64.0f * (float)i, y + ST_ROW * 0.5f}).toNearestInt());
             }
         }
         add<Grid>(studioParts, *this)->setBounds(box(ST_X0, ST_Y0, ST_X0 + ST_W * 32.0f, ST_Y0 + ST_ROW * 12.0f).toNearestInt());
@@ -1097,17 +1183,11 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
                        juce::Justification::centred, sui::col::print, 0.45f);
     }
     /* the knobs' dials and names */
-    auto dialFor = [&](const KnobAt &k) {
-        auto c = at(k.x, k.y);
-        sui::dial(g, c, k.d, k.d >= KD_BIG * 0.95f);
-        if (k.name[0]) {
-            const float off = k.d > KD * 1.3f ? 0.86f : 0.98f;
-            sui::print(g, k.name, juce::Rectangle<float>(c.x - 52.0f, c.y - k.d * off - 12.0f, 104.0f, 13.0f), 10.0f,
-                       juce::Justification::centred, sui::col::print, 0.1f);
-        }
+    auto faderName = [&](const FaderAt &f) {
+        sui::print(g, f.name, juce::Rectangle<float>(f.x - 44.0f, f.y0 - 16.0f, 88.0f, 13.0f), 9.5f, juce::Justification::centred, sui::col::print, 0.1f);
     };
-    for (auto &k : COMMON_KNOBS)
-        dialFor(k);
+    for (auto &f : COMMON_FADERS)
+        faderName(f);
     sui::print(g, "HALL", box(1381, 218, 1429, 232), 9.5f);
     /* the keys under the display: their names, the groups */
     {
@@ -1142,7 +1222,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         g.drawLine(80.0f, 766.0f, 192.0f, 766.0f, 0.8f);
         g.drawLine(328.0f, 766.0f, 440.0f, 766.0f, 0.8f);
         for (int i = 0; i < 5; i++)
-            dialFor({0, padKX(i), PAD_KY, PAD_KN[i], KD_PAD});
+            faderName({0, padKX(i), PAD_FY0, PAD_FY1, PAD_KN[i]});
         for (int p = 0; p < NPAD; p++) {
             auto c = padAt(p);
             sui::print(g, PAD_NAME[p], juce::Rectangle<float>(c.x - 70.0f, c.y + PAD_BOX * 0.5f - 12.0f, 140.0f, 14.0f), 10.5f);
@@ -1161,7 +1241,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         for (int k = 0; k < 32; k += 4)
             sui::print(g, juce::String(k + 1), juce::Rectangle<float>(ST_X0 + ST_W * (float)k, ST_Y0 - 15.0f, ST_W * 2.0f, 12.0f), 8.0f,
                        juce::Justification::centredLeft, sui::col::printDim);
-        sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(640, 905, 1270, 917), 7.5f,
+        sui::print(g, "CLICK A STEP  .  SHIFT: ACCENT  .  ALT: GHOST  .  DRAG ALONG A ROW", box(790, 905, 1280, 917), 7.5f,
                    juce::Justification::centredLeft, sui::col::printDim, 0.05f);
         sui::print(g, "STUDIO", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
     }
@@ -1185,8 +1265,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         for (int i = 0; i < 200; i++) {
             juce::Point<float> p(face.getX() + rnd.nextFloat() * face.getWidth(), face.getY() + rnd.nextFloat() * face.getHeight());
             bool onPart = false;
-            for (auto &k : COMMON_KNOBS)
-                onPart |= p.getDistanceFrom(at(k.x, k.y)) < k.d * 0.8f;
+            for (auto &f : COMMON_FADERS)
+                onPart |= box(f.x - FW * 0.5f - 4.0f, f.y0 - 4.0f, f.x + FW * 0.5f + 4.0f, f.y1 + 4.0f).contains(p);
             for (int q = 0; q < NPAD && !studioPage; q++)
                 onPart |= juce::Rectangle<float>(PAD_BOX, PAD_BOX).withCentre(padAt(q)).contains(p);
             onPart |= box(360, 176, 900, 350).contains(p) || box(60, 520, 460, 900).contains(p) && !studioPage;
@@ -1223,6 +1303,7 @@ DauerwelleEditor::DauerwelleEditor(DauerwelleProcessor &p) : AudioProcessorEdito
     swtd::fitToScreen(*this);
     tips.setFinder([](juce::Component &c, juce::Point<int>) -> swtd::Found {
         if (auto *k = dynamic_cast<Knob *>(&c)) return k->tip();
+        if (auto *k = dynamic_cast<Fader *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<Btn *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<Pad *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<Display *>(&c)) return k->tip();
