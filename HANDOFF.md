@@ -1,16 +1,31 @@
-# HANDOFF - DAUERWELLE (Synthwave-Drummachine in the spirit of the Alesis SR16)
+# HANDOFF - DAUERWELLE (synthwave drum machine in the spirit of the Alesis SR-16)
 
 ## Stand (14.12.2026)
-- Repo angelegt, Build-/Automerge-/Auto-Release-Workflows (von HERZRASEN, Namen ersetzt) liegen auf `main`.
-- Noch kein Code. Im Wochenplan als Bauen-Punkt am Mo 21.12.2026.
+- Branch `first-version`, Entwurfs-PR #1 (draft = kein Auto-Merge). Workflows (build, automerge, auto-release mit
+  0.0.0-Schutz, strip-standalone) liegen auf `main`. VERSION 0.0.0, CHANGES.md mit `[major]` -> erster Release 1.0.0.
+- Basis kopiert von SAUNA (Prozessor/Editor-Infrastruktur, Art, Section Zoom, Help, Welcome, Remote, Packaging).
+- dsp/: engine.cpp (32 Stimmen, Stereo-Samples, Choke, Dynamics, GATE '81 = 8-Line-FDN mit Gate/Hall, TAPE-Bus,
+  Drive, Punch, Gehoerschutz), sequencer (100 Pattern: 00-49 Preset aus patterns.cpp, 50-99 User; A/B/FILL A/FILL B,
+  1-64 Steps, Swing, Host-Sync, REC mit Quantize), sounds.cpp (ANALOG-Engine: 39 synthetisierte Sounds mit
+  Studio-Kette; Namen mit "A "), presets.cpp (Kits: Init, 5 SIGNATURE, ANALOG Machine).
+- SYNTHWAVE-Sounds: res/kit/*.wav (23 Stueck), gebaut mit tools/kitmaker/make_synthwave.py aus CC0-Quellen
+  (Karoryfer Big Rusty Drums, git clone github.com/sfzinstruments/karoryfer.big-rusty-drums mit --filter=blob:limit=200k
+  und nur die benoetigten Dateien auschecken; NIE `git ls-tree -l` - laedt alle Blobs). Plugin bettet sie via BinaryData ein.
+- Toms Feedback: Runde 1 (rein synthetisch) "abgrundtief schlecht" -> bleibt als ANALOG-Engine. Runde 1b (akustisch,
+  gated room) "nicht Synthwave". Referenzen: The Midnight/FM-84, Gunship/Timecop1983, Perturbator/Carpenter Brut;
+  fehlt: Drum-Machine-Charakter, riesiger Hall, Simmons-Toms, Glanz/Druck. Runde 2 (Linn-artig 8 Bit/28 kHz, Dattorro-
+  Plate, Simmons-Synth-Toms, Darksynth-Kicks) geschickt - Feedback steht aus.
+- Panel (1500x960 Einheiten) steht: MASTER, Display (Retro-Sonne), Funktionstasten, GATE '81, TAPE, TRANSPORT mit
+  Selected-Pad-Knoepfen, 12 Pads (Magenta-Glow, Drag&Drop WAV, Rechtsklick-Menue), STUDIO (Grid + Mixer).
+  Vorschau geschickt. Snapshot: cmake -DDW_JUCE_DIR=... -DDAUERWELLE_SNAPSHOT=ON, xvfb-run -s "-screen 0 1920x1080x24",
+  Env LIT=1 (Pads leuchten), RCLICK=1 (Rechtsklick-Test, braucht echten Desktop).
 
-## Konzept
-- Kits: Synthwave, Phil-Collins-Gated-Toms, 80s Stadion, Vaporwave (lo-fi, runtergepitcht, Tape), Darksynth.
-- Gated Reverb pro Pad, Tape/VHS-Schalter.
-- User-Samples: WAV per Drag & Drop auf jedes Pad.
-- Bedienung im SR16-Stil (Pattern A/B, Fills); dunkle Neon-Optik; STUDIO-Ansicht wie HERZRASEN in eigenen Farben.
-- Sounds selbst bauen/synthetisieren, keine SR16-Samples.
+## Offen
+- Klang abnehmen lassen (Runde 2), danach Kits/Patterns darauf abstimmen (Gate-Sends niedrig, weil Hall eingebacken).
+- GUI-Feinschliff nach Toms Feedback (Massstab BA-55/SAUNA/OBERBUERGERMEISTER), Plugin-GUI-Check-Skill.
+- Pruefliste Plugin-Standard Abschnitt 6: Tooltips aus Manual, Manual auf der Homepage (tools/manuals/content.py),
+  Homepage-Karte (Drum Machines), FUNDING.yml pruefen, pluginval/CI gruen, Mac-Label.
+- MIDI-Noten: GM (36 Kick, 38 Snare ...), 60-71 Pads 1-12.
 
 ## Naechster Schritt
-- Plugin-Standard (Skill swtdr34mz-plugin-standard) lesen, Geruest nach HERZRASEN aufbauen (CMake-Target `Dauerwelle`, Produkt `DAUERWELLE`).
-- Erster Release: Notiz mit [major] (1.0.0), nie v0.0.0.
+- Toms Urteil zu Runde 2 einarbeiten, dann PR #1 fertig machen (ready, Mac-Label).
