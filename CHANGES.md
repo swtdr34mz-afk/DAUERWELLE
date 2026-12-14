@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.5
 - Kits carry their samples: saving a kit packs each pad's own sample into the .dwkit (lossless FLAC), so one file is the whole kit and can be shared. On another computer the samples unpack to Documents/DAUERWELLE/Samples.
 
 ## 1.0.4
