@@ -487,11 +487,11 @@ void render(const Spec &s, int idx, double sr, std::vector<float> &o)
 }
 } // namespace
 
-const char *const SW_FILE[NSW] = {"sw_kick_linn", "sw_kick_linn_sub", "sw_kick_dark", "sw_kick_drive", "sw_snare_linn", "sw_snare_plate", "sw_snare_gated", "sw_snare_midnight", "sw_snare_dark", "sw_clap_linn", "sw_clap_plate", "sw_rim_linn", "sw_simmons_1", "sw_simmons_2", "sw_simmons_3", "sw_simmons_4", "sw_hat_closed", "sw_hat_open", "sw_cabasa", "sw_tambourine", "sw_cowbell", "sw_crash", "sw_ride"};
+const char *const SW_FILE[NSW] = {"sw_kick_dry", "sw_kick_punch", "sw_kick_deep", "sw_kick_dark", "sw_snare_dry", "sw_snare_room", "sw_snare_gated", "sw_snare_plate", "sw_snare_midnight", "sw_snare_crack", "sw_clap_dry", "sw_clap_plate", "sw_rim", "sw_simmons_1", "sw_simmons_2", "sw_simmons_3", "sw_simmons_4", "sw_hat_closed", "sw_hat_open", "sw_cabasa", "sw_tambourine", "sw_cowbell", "sw_crash", "sw_ride"};
 namespace
 {
-const char *const SW_NAME[NSW] = {"KICK LINN", "KICK LINN SUB", "KICK DARK", "KICK DRIVE", "SNARE LINN", "SNARE PLATE", "SNARE GATED", "SNARE MIDNIGHT", "SNARE DARK", "CLAP LINN", "CLAP PLATE", "RIM LINN", "SIM TOM 1", "SIM TOM 2", "SIM TOM 3", "SIM TOM 4", "HAT CLOSED", "HAT OPEN", "CABASA", "TAMBOURINE", "COWBELL", "CRASH", "RIDE"};
-const char *const SW_GROUP[NSW] = {"KICK", "KICK", "KICK", "KICK", "SNARE", "SNARE", "SNARE", "SNARE", "SNARE", "CLAP", "CLAP", "SNARE", "TOM", "TOM", "TOM", "TOM", "HAT", "HAT", "PERC", "PERC", "PERC", "CYMBAL", "CYMBAL"};
+const char *const SW_NAME[NSW] = {"KICK DRY", "KICK PUNCH", "KICK DEEP", "KICK DARK", "SNARE DRY", "SNARE ROOM", "SNARE GATED", "SNARE PLATE", "SNARE MIDNIGHT", "SNARE CRACK", "CLAP DRY", "CLAP PLATE", "RIMSHOT", "SIM TOM 1", "SIM TOM 2", "SIM TOM 3", "SIM TOM 4", "HAT CLOSED", "HAT OPEN", "CABASA", "TAMBOURINE", "COWBELL", "CRASH", "RIDE"};
+const char *const SW_GROUP[NSW] = {"KICK", "KICK", "KICK", "KICK", "SNARE", "SNARE", "SNARE", "SNARE", "SNARE", "SNARE", "CLAP", "CLAP", "SNARE", "TOM", "TOM", "TOM", "TOM", "HAT", "HAT", "PERC", "PERC", "PERC", "CYMBAL", "CYMBAL"};
 char anaName[64][24];
 }
 int numSounds() { return NSW + NS; }

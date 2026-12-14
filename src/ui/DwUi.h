@@ -15,7 +15,7 @@ namespace col
 const juce::Colour panel{0xff2a2b2e}, plate{0xff1f2023}, band{0xff3c3e42}, print{0xffe7e4dc}, printDim{0xffa3a19b},
     red{0xffff2e9a}, glow{0xffff2e9a}, rubber{0xff5c5f65}, button{0xff6a6d73}, oled{0xffffd0ea}, oledBg{0xff07040a};
 }
-enum class Face { wide, label, mono, heavy };
+enum class Face { wide, label, mono, heavy, marker };
 
 /* the fonts, the knobs' pictures: alive while an editor is open (a SharedResourcePointer), let go on the message thread */
 struct Resources
@@ -47,5 +47,10 @@ void pad(juce::Graphics &, juce::Rectangle<float> r, float lit, bool down, bool 
 void button(juce::Graphics &, juce::Rectangle<float> r, float lit, bool down, juce::uint32 seed);
 void chromeText(juce::Graphics &, const juce::String &, juce::Rectangle<float> r, float slant);
 void sunsetStripe(juce::Graphics &, juce::Rectangle<float> r);
+/* the years: a knob's wear (inside the knob), masking tape with a marker note, a radio sticker, the case's rubbed edges */
+void knobWear(juce::Graphics &, juce::Point<float> c, float d, juce::uint32 seed);
+void tape(juce::Graphics &, juce::Rectangle<float> r, float angle, const juce::String &text, juce::uint32 seed);
+void sticker(juce::Graphics &, juce::Point<float> c, float d, juce::uint32 seed);
+void caseWear(juce::Graphics &, juce::Rectangle<float> face, juce::uint32 seed);
 void glowText(juce::Graphics &, const juce::String &, juce::Rectangle<float> r, float size, juce::Justification j, float bright = 1.0f);
 } // namespace sui

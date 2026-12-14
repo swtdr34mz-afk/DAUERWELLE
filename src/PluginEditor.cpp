@@ -88,7 +88,9 @@ public:
     void paint(juce::Graphics &g) override
     {
         const float a = -0.75f * PI + 1.5f * PI * juce::jlimit(0.0f, 1.0f, shown);
-        sui::paintKnob(g, getLocalBounds().toFloat().getCentre(), d * 0.9f, a, (juce::uint32)(getX() * 131 + getY() * 7919));
+        const auto seed = (juce::uint32)(getX() * 131 + getY() * 7919);
+        sui::paintKnob(g, getLocalBounds().toFloat().getCentre(), d * 0.9f, a, seed);
+        sui::knobWear(g, getLocalBounds().toFloat().getCentre(), d * 0.9f * 0.98f, seed);
     }
     void poll() override
     {
@@ -1054,6 +1056,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     g.drawRoundedRectangle(face.reduced(1.0f), 30.0f, 1.2f);
     g.setColour(juce::Colour(0x90000000));
     g.drawRoundedRectangle(face.reduced(3.0f).translated(0, 1.5f), 28.0f, 1.0f);
+    sui::caseWear(g, face, 1985);
     /* the lettering and the pinstripe */
     sui::chromeText(g, "DAUERWELLE", box(74, 48, 520, 120), 0.2f);
     sui::print(g, "SYNTHWAVE DRUM MACHINE", box(548, 92, 900, 112), 11.0f, juce::Justification::centredLeft, sui::col::print, 0.4f);
@@ -1146,6 +1149,10 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
                    juce::Justification::centredLeft, sui::col::printDim, 0.05f);
         sui::print(g, "STUDIO", box(1200, 545, 1430, 562), 12.5f, juce::Justification::centredRight, sui::col::print, 0.45f);
     }
+    /* the studio's notes: masking tape on the case, a radio station's sticker */
+    sui::tape(g, box(1020, 64, 1290, 92), -0.025f, "STUDIO B - DON'T TOUCH MY KIT", 7);
+    sui::tape(g, box(500, 904, 770, 925), 0.012f, "KICK > CH1   SNARE > CH2", 11);
+    sui::sticker(g, {1350.0f, 92.0f}, 64.0f, 84);
     /* the maker's tag, bottom right of the face */
     {
         auto tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);

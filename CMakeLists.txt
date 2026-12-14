@@ -67,6 +67,7 @@ juce_add_binary_data(DwData SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
+    fonts/PermanentMarker-Regular.ttf
     fonts/AnonymousPro-Bold.ttf
     res/swtdr34mz-tag.png
     ${DW_KIT})

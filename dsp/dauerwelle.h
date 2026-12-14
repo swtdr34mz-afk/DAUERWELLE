@@ -43,7 +43,7 @@ void paramText(int i, float v, char *out, int n);
 
 /* the sound library: the SYNTHWAVE sounds (produced from CC0 recordings of a real kit, WAVs in res/kit, handed in
    by the host with setEmbeddedWav before prepare), then the ANALOG ones (synthesized here) */
-constexpr int NSW = 23;
+constexpr int NSW = 24;
 extern const char *const SW_FILE[NSW];             /* res/kit/<name>.wav */
 void setEmbeddedWav(int sw, const void *data, size_t bytes);   /* the bytes stay valid (static data) */
 /* a WAV (16/24 bit PCM or 32 bit float, mono or stereo): false if it is none */

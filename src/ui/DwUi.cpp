@@ -14,7 +14,7 @@ namespace
 {
 constexpr float PI = 3.14159265f;
 struct Store {
-    juce::Typeface::Ptr t[4];
+    juce::Typeface::Ptr t[5];
     std::map<juce::uint64, juce::Image> knobs;
     Store()
     {
@@ -22,6 +22,7 @@ struct Store {
         t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
         t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
         t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
+        t[4] = juce::Typeface::createSystemTypefaceFor(BinaryData::PermanentMarkerRegular_ttf, BinaryData::PermanentMarkerRegular_ttfSize);
     }
 };
 Store *store = nullptr;
@@ -645,6 +646,19 @@ void pad(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, bool
             g.setGradientFill(edge);
             g.fillRoundedRectangle(cap, cr);
         }
+        /* forty years of hands: patches where the rubber faded, grime at the rim */
+        for (int k = 0; k < 3; k++) {
+            const float px = cap.getX() + cap.getWidth() * (0.15f + 0.7f * rv.next()), py = cap.getY() + cap.getHeight() * (0.15f + 0.7f * rv.next());
+            const float pr = cap.getWidth() * (0.12f + 0.2f * rv.next());
+            juce::ColourGradient patch(juce::Colour(0xff8c8470).withAlpha(0.05f + 0.05f * rv.next()), px, py, juce::Colour(0x008c8470), px + pr, py, true);
+            g.setGradientFill(patch);
+            g.fillEllipse(px - pr, py - pr, pr * 2, pr * 2);
+        }
+        {
+            juce::ColourGradient rim(juce::Colour(0x00000000), cap.getCentreX(), cap.getCentreY(), juce::Colour(0x40140e08), cap.getRight(), cap.getBottom(), true);
+            g.setGradientFill(rim);
+            g.fillRect(cap);
+        }
         /* thumb shine where the hands go, dirt at the lower edge */
         {
             const float sx = cap.getCentreX() + rv.bi() * 4.0f, sy = cap.getCentreY() + cap.getHeight() * 0.05f;
@@ -682,10 +696,16 @@ void button(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, j
     g.setColour(juce::Colour(0xff0b0b0d));
     g.fillRoundedRectangle(hole.expanded(1.8f), cr + 1.5f);
     auto cap = hole.reduced(1.2f).translated(rv.bi() * 0.35f, rv.bi() * 0.25f + (down ? 1.0f : 0.0f));
-    auto c = col::button.withMultipliedBrightness(0.95f + 0.08f * rv.next());
+    /* forty years: the grey plastic yellowed a little (each its own), the edge grimy */
+    auto c = col::button.withMultipliedBrightness(0.93f + 0.08f * rv.next()).interpolatedWith(juce::Colour(0xff8a7f5e), 0.08f + 0.16f * rv.next());
     juce::ColourGradient body(c.brighter(0.2f), cap.getRight(), cap.getY(), c.darker(0.4f), cap.getX(), cap.getBottom(), false);
     g.setGradientFill(body);
     g.fillRoundedRectangle(cap, cr);
+    {
+        juce::ColourGradient grime(juce::Colour(0x00000000), cap.getCentreX(), cap.getCentreY(), juce::Colour(0x38201608), cap.getRight(), cap.getBottom(), true);
+        g.setGradientFill(grime);
+        g.fillRoundedRectangle(cap, cr);
+    }
     g.setColour(juce::Colour(0x34ffffff));
     g.drawLine(cap.getX() + cr, cap.getY() + 0.6f, cap.getRight() - cr, cap.getY() + 0.6f, 0.7f);
     {
@@ -765,6 +785,158 @@ void glowText(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r
     }
     g.setColour(col::glow.interpolatedWith(juce::Colours::white, 0.35f).withAlpha(juce::jlimit(0.0f, 1.0f, bright)));
     g.drawText(t, r, j, false);
+}
+
+void knobWear(juce::Graphics &g, juce::Point<float> c, float d, juce::uint32 seed)
+{
+    /* a knob used since the 80s: a dust film on the skirt, grime in the ribs at the bottom, the top rubbed shiny -
+       all inside the knob, never a crack */
+    Rng rv(mixSeed(seed));
+    const float r = d * 0.5f;
+    juce::Graphics::ScopedSaveState ss(g);
+    juce::Path clip;
+    clip.addEllipse(c.x - r, c.y - r, d, d);
+    g.reduceClipRegion(clip);
+    juce::ColourGradient film(juce::Colour(0x00c8c0b0), c.x, c.y, juce::Colour(0xffc8c0b0).withAlpha(0.06f + 0.06f * rv.next()), c.x + r, c.y, true);
+    g.setGradientFill(film);
+    g.fillEllipse(c.x - r, c.y - r, d, d);
+    juce::ColourGradient grime(juce::Colour(0x00000000), c.x, c.y - r * 0.2f, juce::Colour(0x5a1a1208), c.x, c.y + r, false);
+    g.setGradientFill(grime);
+    g.fillEllipse(c.x - r, c.y - r, d, d);
+    for (int i = 0, n = 6 + (int)(rv.next() * 10.0f); i < n; i++) {   /* dust caught on the skirt */
+        const float a = rv.next() * 6.2832f, rr = r * (0.82f + 0.16f * rv.next());
+        const float s = 0.3f + 0.4f * rv.next();
+        g.setColour(juce::Colour(0xffd2cbbd).withAlpha(0.25f + 0.35f * rv.next()));
+        g.fillEllipse(c.x + std::cos(a) * rr - s, c.y + std::sin(a) * rr - s, 2 * s, 2 * s);
+    }
+}
+
+void tape(juce::Graphics &g, juce::Rectangle<float> r, float angle, const juce::String &text, juce::uint32 seed)
+{
+    /* a strip of masking tape, written on with a marker: torn ends, a little see-through, aged to cream */
+    Rng rv(mixSeed(seed));
+    juce::Graphics::ScopedSaveState ss(g);
+    g.addTransform(juce::AffineTransform::rotation(angle, r.getCentreX(), r.getCentreY()));
+    juce::Path p;
+    const int teeth = 7;
+    p.startNewSubPath(r.getX(), r.getY());
+    p.lineTo(r.getRight(), r.getY());
+    for (int i = 1; i <= teeth; i++)
+        p.lineTo(r.getRight() + (i % 2 ? 2.5f : -1.0f) * (0.5f + rv.next()), r.getY() + r.getHeight() * (float)i / (float)teeth);
+    p.lineTo(r.getX(), r.getBottom());
+    for (int i = teeth - 1; i >= 1; i--)
+        p.lineTo(r.getX() + (i % 2 ? -2.5f : 1.0f) * (0.5f + rv.next()), r.getY() + r.getHeight() * (float)i / (float)teeth);
+    p.closeSubPath();
+    g.setColour(juce::Colour(0x50000000));
+    g.fillPath(p, juce::AffineTransform::translation(0.6f, 1.2f));
+    juce::ColourGradient body(juce::Colour(0xffe9dfc0).withAlpha(0.9f), r.getX(), r.getY(), juce::Colour(0xffcfc19a).withAlpha(0.88f), r.getRight(), r.getBottom(), false);
+    g.setGradientFill(body);
+    g.fillPath(p);
+    /* its crepe texture and a few dirty fingerprints */
+    {
+        juce::Graphics::ScopedSaveState s2(g);
+        g.reduceClipRegion(p);
+        for (float x = r.getX(); x < r.getRight(); x += 1.6f) {
+            g.setColour(juce::Colour(0x0d000000).withMultipliedAlpha(0.5f + rv.next()));
+            g.drawLine(x, r.getY(), x + 0.6f, r.getBottom(), 0.4f);
+        }
+        for (int i = 0; i < 2; i++) {
+            const float px = r.getX() + r.getWidth() * rv.next(), py = r.getY() + r.getHeight() * rv.next(), pr = r.getHeight() * 0.6f;
+            juce::ColourGradient fp(juce::Colour(0x18302010), px, py, juce::Colour(0x00302010), px + pr, py, true);
+            g.setGradientFill(fp);
+            g.fillEllipse(px - pr, py - pr, pr * 2, pr * 2);
+        }
+        g.setColour(juce::Colour(0xff15121a).withAlpha(0.86f));
+        auto f = font(Face::marker, r.getHeight() * 0.62f);
+        float w = textWidth(f, text);
+        if (w > r.getWidth() * 0.92f)
+            f = f.withHorizontalScale(r.getWidth() * 0.92f / w);
+        g.setFont(f);
+        g.drawText(text, r.reduced(4.0f, 0.0f).translated(0, r.getHeight() * 0.04f), juce::Justification::centred, false);
+    }
+}
+
+void sticker(juce::Graphics &g, juce::Point<float> c, float d, juce::uint32 seed)
+{
+    /* a round radio sticker of the time: a sunset over a grid, the call letters around it, worn at the edge */
+    Rng rv(mixSeed(seed));
+    const float r = d * 0.5f;
+    juce::Graphics::ScopedSaveState ss(g);
+    g.setColour(juce::Colour(0x60000000));
+    g.fillEllipse(c.x - r + 0.8f, c.y - r + 1.4f, d, d);
+    juce::Path disc;
+    disc.addEllipse(c.x - r, c.y - r, d, d);
+    g.reduceClipRegion(disc);
+    juce::ColourGradient sky(juce::Colour(0xff1a0f2e), c.x, c.y - r, juce::Colour(0xff4a1240), c.x, c.y + r * 0.1f, false);
+    g.setGradientFill(sky);
+    g.fillRect(c.x - r, c.y - r, d, d);
+    /* the sun with its stripes */
+    const float sr = r * 0.48f, sy = c.y + r * 0.08f;
+    juce::ColourGradient sun(juce::Colour(0xffffcf6a), c.x, sy - sr, juce::Colour(0xffff3d8f), c.x, sy + sr * 0.2f, false);
+    g.setGradientFill(sun);
+    g.fillEllipse(c.x - sr, sy - sr, sr * 2, sr * 2);
+    g.setColour(juce::Colour(0xff1a0f2e));
+    for (int k = 0; k < 4; k++)
+        g.fillRect(c.x - sr, sy - sr * 0.1f + (float)k * sr * 0.22f, sr * 2, sr * (0.05f + 0.03f * (float)k));
+    /* the grid */
+    g.setColour(juce::Colour(0xff0d0818));
+    g.fillRect(c.x - r, sy + sr * 0.12f, d, r);
+    g.setColour(juce::Colour(0xff2bd8ff).withAlpha(0.8f));
+    for (int k = 0; k < 4; k++) {
+        const float y = sy + sr * 0.12f + (float)(k * k + 1) * r * 0.045f;
+        g.drawLine(c.x - r, y, c.x + r, y, 0.6f);
+    }
+    for (int k = -4; k <= 4; k++)
+        g.drawLine(c.x + (float)k * r * 0.06f, sy + sr * 0.12f, c.x + (float)k * r * 0.3f, c.y + r, 0.6f);
+    /* the print: around the top */
+    auto f = font(Face::heavy, d * 0.13f);
+    g.setColour(juce::Colour(0xfff3ead8));
+    juce::String t = "NEON NIGHTS FM 84.7";
+    const float arc = 2.3f, start = -arc * 0.5f - 1.5708f;
+    for (int i = 0; i < t.length(); i++) {
+        const float a = start + arc * ((float)i + 0.5f) / (float)t.length();
+        juce::GlyphArrangement ga;
+        ga.addLineOfText(f, t.substring(i, i + 1), 0, 0);
+        auto bb = ga.getBoundingBox(0, -1, true);
+        juce::Path gp;
+        ga.createPath(gp);
+        gp.applyTransform(juce::AffineTransform::translation(-bb.getCentreX(), 0).rotated(a + 1.5708f).translated(c.x + std::cos(a) * r * 0.78f, c.y + std::sin(a) * r * 0.78f));
+        g.fillPath(gp);
+    }
+    /* worn: the edge rubbed white, a scuff, a corner of dirt */
+    g.setColour(juce::Colour(0x50ffffff));
+    g.drawEllipse(c.x - r + 0.8f, c.y - r + 0.8f, d - 1.6f, d - 1.6f, 1.2f);
+    for (int i = 0; i < 18; i++) {
+        const float a = rv.next() * 6.283f, rr = r * (0.88f + 0.12f * rv.next());
+        g.setColour(juce::Colour(0xffe8e0d0).withAlpha(0.2f + 0.4f * rv.next()));
+        g.fillEllipse(c.x + std::cos(a) * rr - 0.7f, c.y + std::sin(a) * rr - 0.7f, 1.4f, 1.4f);
+    }
+    juce::ColourGradient dirt(juce::Colour(0x00000000), c.x, c.y, juce::Colour(0x40281a0a), c.x + r, c.y + r, true);
+    g.setGradientFill(dirt);
+    g.fillRect(c.x - r, c.y - r, d, d);
+}
+
+void caseWear(juce::Graphics &g, juce::Rectangle<float> face, juce::uint32 seed)
+{
+    /* the case after forty years: the edges rubbed lighter where it was carried, a few scuffs on the top slope,
+       a ring where a cup stood once */
+    Rng rv(mixSeed(seed));
+    for (int i = 0; i < 26; i++) {
+        const bool top = rv.next() < 0.5f;
+        const float x = face.getX() + 20.0f + rv.next() * (face.getWidth() - 40.0f);
+        const float y = top ? face.getY() + 1.5f + rv.next() * 2.0f : face.getBottom() - 2.0f - rv.next() * 2.0f;
+        const float w = 6.0f + rv.next() * 30.0f;
+        g.setColour(juce::Colour(0xffbdb7aa).withAlpha(0.05f + 0.08f * rv.next()));
+        g.fillRoundedRectangle(x, y - 1.0f, w, 2.0f, 1.0f);
+    }
+    for (int i = 0; i < 9; i++) {
+        const float x = face.getX() + 40.0f + rv.next() * (face.getWidth() - 80.0f), y = face.getY() + 8.0f + rv.next() * 100.0f;
+        const float len = 5.0f + rv.next() * 18.0f, a = rv.bi() * 0.5f;
+        g.setColour(juce::Colour(0x22ffffff));
+        g.drawLine(x, y, x + std::cos(a) * len, y + std::sin(a) * len, 0.5f);
+        g.setColour(juce::Colour(0x30000000));
+        g.drawLine(x, y + 0.5f, x + std::cos(a) * len, y + 0.5f + std::sin(a) * len, 0.4f);
+    }
 }
 
 Resources::~Resources()

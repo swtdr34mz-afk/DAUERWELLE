@@ -285,74 +285,84 @@ hat_c = mono(load('hihat_14/cl/cl/ht_cl_vl6_rr1.flac'))
 hat_o = mono(load('hihat_14/open/cl/ht_open_vl6_rr1.flac'))
 
 # ------------------------------------------------------------------------------------------------- kicks ---
-def kick_linn(semis=-1.0, dec=180, subdb=-6, length=0.7):
-    k = tight(pitch(kick, semis), 40, dec)
-    k = eq(k, ('hp', 35), ('peak', 380, 1.2, -6), ('peak', 4000, 1.3, 5), ('low', 65, 0.7, 4))
-    k = linn(pad_to(k, length))
-    if subdb is not None:
-        n = len(k)
-        k = norm(k, -2) + norm(stereo(osc(n, 110, 48, 0.02) * np.exp(-np.arange(n) / SR / 0.3)), subdb)
-    return trim(gloss(k, 2, 1.8, 0.6), length)
+# real kicks, dry, the way the 80s records had them: damped, the beater up front, the boxy mids scooped out
+FS = os.environ.get('FRANKENSNARE', os.path.join(os.path.dirname(src.rstrip('/')), 'src_karoryfer.frankensnare'))
 
-write('sw_kick_linn', kick_linn(subdb=None))
-write('sw_kick_linn_sub', kick_linn(subdb=-3))
+
+def fload(rel):
+    x, sr = sf.read(os.path.join(FS, 'Samples', rel), dtype='float64')
+    assert sr == SR
+    return x if x.ndim == 2 else np.stack([x, x], 1)
+
+
+def soft_end(x, keep_ms, fade_ms):
+    """a natural end: the sound's own decay, then a gentle fade - no hard cut"""
+    n = len(x)
+    t = np.arange(n) / SR * 1000
+    e = np.where(t < keep_ms, 1.0, np.cos(np.minimum(1.0, (t - keep_ms) / fade_ms) * np.pi / 2) ** 2)
+    return x * e[:, None]
+
+
+def kick_80s(src_x, length, beater, low, scoop, keep, fade, room=0.0):
+    k = pad_to(src_x, length)
+    k = eq(k, ('hp', 32), ('low', 62, 0.8, low), ('peak', 360, 1.1, -scoop), ('peak', 3400, 1.4, beater), ('lp', 11000, 0.7))
+    k = comp(k, -16, 4, 6, 90, 4)          # slow attack: the beater stays sharp
+    if room:
+        rm = mono(load('kick_24/kick/oh/k_vl14_rr1.flac'))
+        rm = comp(pad_to(rm, length), -30, 10, 1, 60, 12) * gate_env(int(length * SR), 70, 12)
+        k = norm(k, 0) + norm(rm, 0) * room
+    k = soft_end(tape(norm(k, 0), 1.25), keep, fade)
+    return trim(k, length)
+
+kick_d = mono(load('kick_24/kick/kick/k_vl14_rr1.flac'))
+kick_n = mono(load('kick_24_nodamp/kick/kick/k_nodamp_vl6_rr4.flac'))
+write('sw_kick_dry', kick_80s(kick_d, 0.5, 5, 3, 6, 180, 220))
+write('sw_kick_punch', kick_80s(kick_d, 0.5, 7, 2, 7, 140, 160, room=0.35))
+write('sw_kick_deep', kick_80s(kick_n, 0.8, 4, 4, 5, 300, 350))
 def kick_dark(length=0.9, drive=6.0):
     n = int(length * SR)
     t = np.arange(n) / SR
     body = osc(n, 240, 46, 0.018) * np.exp(-t / 0.42)
-    click = biquad(stereo(noise(n)), 'bp' if False else 'hp', 2500, 0.7)[:, 0] * np.exp(-t / 0.004) * 0.6
+    click = biquad(stereo(noise(n)), 'hp', 2500, 0.7)[:, 0] * np.exp(-t / 0.004) * 0.6
     k = stereo(body + click)
     k = np.tanh(k * drive) / np.tanh(drive)
     k = eq(k, ('peak', 300, 1.0, -5), ('peak', 3000, 1.2, 4), ('hp', 30))
     return trim(gloss(k, 2, 2.2, 0.4), length)
 write('sw_kick_dark', kick_dark())
-write('sw_kick_drive', kick_dark(0.6, 3.0))
 
 # ------------------------------------------------------------------------------------------------ snares ---
-def snare_linn(semis=-1.0, dec=110, big=None, gate=None, length=0.5, noise_db=-12, crush=True):
-    s = tight(pitch(snare, semis), 25, dec)
-    n = len(s)
-    nz = biquad(stereo(noise(n)), 'hp', 3000, 0.7) * np.exp(-np.arange(n) / SR / (dec * 1.5e-3))[:, None]
-    s = norm(s, 0) + norm(nz, noise_db)
-    s = eq(s, ('hp', 120), ('peak', 220, 1.0, 4), ('peak', 600, 1.3, -3), ('high', 6000, 0.7, 5))
-    s = pad_to(s, length)
-    if crush:
-        s = linn(s)
-    s = gloss(s, 3, 1.6, 0.6)
-    if big is not None:
-        s = verb(s, big, 0.95, gate)
-    return trim(norm(s, 0), length)
+# real snares (top, bottom wires, a little of the overheads): the crack, the body, then the 80s space around it
+def snare_src(name):
+    d = name + '_basic/'
+    f = sorted(os.listdir(os.path.join(FS, 'Samples', d, 'top')))[-1]
+    return mono(fload(d + 'top/' + f) + fload(d + 'btm/' + f) * 0.4 + fload(d + 'oh/' + f) * 0.45)
 
-write('sw_snare_linn', snare_linn())
-write('sw_snare_plate', snare_linn(big=PLATE_BIG, length=2.6))
-write('sw_snare_gated', snare_linn(big=PLATE_BIG, gate=320, length=0.75))
-write('sw_snare_midnight', snare_linn(semis=-2.5, dec=150, big=PLATE_BIG, length=2.8, noise_db=-9))
-def snare_dark():
-    s = tight(pitch(snare, 1.0), 15, 90)
-    s = norm(s, 0) + norm(stereo(noise(len(s))) * np.exp(-np.arange(len(s)) / SR / 0.12)[:, None], -5)
-    s = np.tanh(eq(s, ('hp', 150), ('peak', 200, 1.0, 5), ('high', 5000, 0.7, 6)) * 4) / np.tanh(4)
-    s = pad_to(s, 1.2)
-    return trim(norm(verb(gloss(s, 2, 2.0, 0.5), PLATE_MID, 0.6, 200), 0), 1.2)
-write('sw_snare_dark', snare_dark())
+def snare_80s(x, length, keep, fade, body=3.0, crack=4.0, space=None, amount=0.0, gate=None, squash=False):
+    s = pad_to(x, length)
+    s = eq(s, ('hp', 90), ('peak', 210, 1.0, body), ('peak', 620, 1.2, -3), ('high', 5500, 0.7, crack), ('lp', 15000, 0.7))
+    s = comp(s, -18, 4, 3, 100, 5)
+    s = tape(norm(s, 0), 1.3)
+    if space is not None:
+        s = verb(s, space, amount, gate, squash=squash)
+    return trim(soft_end(norm(s, 0), keep, fade), length)
+
+sn_maple, sn_alu, sn_steel = snare_src('14p'), snare_src('14a'), snare_src('14s')
+ROOM = room_ir(1.6, 1.8, 7500)
+write('sw_snare_dry', snare_80s(sn_maple, 0.6, 220, 300))
+write('sw_snare_room', snare_80s(sn_alu, 0.9, 380, 400, space=ROOM, amount=0.5, gate=260))
+write('sw_snare_gated', snare_80s(sn_alu, 0.8, 360, 260, body=4.0, space=ROOM, amount=0.85, gate=330, squash=True))
+write('sw_snare_plate', snare_80s(sn_maple, 2.4, 1400, 900, space=PLATE_BIG, amount=0.6))
+write('sw_snare_midnight', snare_80s(snare_src('14t'), 2.6, 1500, 1000, body=4.5, space=PLATE_BIG, amount=0.75))
+write('sw_snare_crack', snare_80s(sn_steel, 0.6, 200, 300, body=1.5, crack=6.0))
 
 # ------------------------------------------------------------------------------------------- claps, rims ---
-def clap_syn(n, bursts=4, spacing=0.0098, tail=0.16, f=1150):
-    t = np.arange(n) / SR
-    e = np.zeros(n)
-    for k in range(bursts):
-        t0 = k * spacing * (1 + 0.12 * (k % 2))
-        e = np.maximum(e, np.where(t >= t0, np.exp(-(t - t0) / 0.0045), 0) * (1 if k == bursts - 1 else 0.8))
-    t1 = bursts * spacing
-    e = np.maximum(e, np.where(t >= t1, 0.6 * np.exp(-(t - t1) / tail), 0))
-    y = stereo(noise(n))
-    y = biquad(y, 'peak', f, 1.4, 10) * e[:, None]
-    return biquad(biquad(y, 'hp', 700, 0.7), 'lp', 10000, 0.7)
-
-c = linn(pad_to(clap_syn(int(0.6 * SR)), 0.6))
-write('sw_clap_linn', trim(gloss(c, 3, 1.4, 0.4), 0.6))
-write('sw_clap_plate', trim(norm(verb(gloss(pad_to(c, 2.4), 3, 1.4, 0.4), PLATE_BIG, 0.9), 0), 2.4))
-r = linn(pad_to(tight(rim, 10, 60), 0.4))
-write('sw_rim_linn', trim(gloss(eq(r, ('hp', 300), ('high', 7000, 0.7, 3)), 3, 1.4, 0.3), 0.4))
+clap_real = mono(fload('xtra_claps/clap_stack_rr1.flac') + fload('xtra_claps/clap_stack_rr2.flac') * 0.8)
+c = eq(pad_to(clap_real, 0.6), ('hp', 300), ('peak', 1200, 1.0, 3), ('high', 7000, 0.7, 3))
+c = comp(c, -18, 4, 2, 80, 4)
+write('sw_clap_dry', trim(soft_end(tape(norm(c, 0), 1.3), 200, 250), 0.6))
+write('sw_clap_plate', trim(soft_end(norm(verb(pad_to(c, 2.2), PLATE_BIG, 0.7), 0), 1300, 800), 2.2))
+r = pad_to(tight(rim, 10, 80), 0.45)
+write('sw_rim', trim(tape(norm(comp(eq(r, ('hp', 250), ('high', 7000, 0.7, 3)), -16, 4, 2, 60, 3), 0), 1.3), 0.45))
 
 # ------------------------------------------------------------------------------- Simmons-style toms (synth) ---
 def simmons(f0, length=1.6, bend=1.0, verb_amt=0.55):
