@@ -43,7 +43,7 @@ float padKX(int i) { return 100.0f + 80.0f * (float)i; }
 constexpr float PAD_KY = 845.0f;
 /* the pads */
 juce::Point<float> padAt(int p) { return {560.0f + 160.0f * (float)(p % 6), p < 6 ? 618.0f : 790.0f}; }
-constexpr float PAD_BOX = 150.0f;
+constexpr float PAD_BOX = 154.0f;
 /* the keys under the display */
 struct KeyAt { float x; const char *name; };
 const float FK_Y = 438.0f, FK_W = 44.0f, FK_H = 58.0f;
@@ -87,10 +87,14 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        const float a = -0.75f * PI + 1.5f * PI * juce::jlimit(0.0f, 1.0f, shown);
         const auto seed = (juce::uint32)(getX() * 131 + getY() * 7919);
-        sui::paintKnob(g, getLocalBounds().toFloat().getCentre(), d * 0.9f, a, seed);
-        sui::knobWear(g, getLocalBounds().toFloat().getCentre(), d * 0.9f * 0.98f, seed);
+        /* fitted by hand: each knob a little off its spot, its cap pressed on a few degrees turned */
+        juce::Random rv((juce::int64)seed);
+        const juce::Point<float> off((rv.nextFloat() - 0.5f) * 2.4f, (rv.nextFloat() - 0.5f) * 2.0f);
+        const float a = -0.75f * PI + 1.5f * PI * juce::jlimit(0.0f, 1.0f, shown) + (rv.nextFloat() - 0.5f) * 0.09f;
+        const auto c = getLocalBounds().toFloat().getCentre() + off;
+        sui::paintKnob(g, c, d * 0.9f, a, seed);
+        sui::knobWear(g, c, d * 0.9f * 0.98f, seed);
     }
     void poll() override
     {
@@ -216,7 +220,18 @@ public:
     Pad(Panel &p, int i) : panel(p), idx(i) {}
     void paint(juce::Graphics &g) override
     {
-        sui::pad(g, getLocalBounds().toFloat(), shownLit, down, selected, (juce::uint32)(idx * 977 + 13));
+        const auto seed = (juce::uint32)(idx * 977 + 13);
+        if (shownLit > 0.01f) {
+            const float sc = juce::jlimit(1.0f, 3.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+            if (glow.isNull() || glowScale != sc) {
+                glow = sui::padGlow(getLocalBounds().toFloat(), seed, sc);
+                glowScale = sc;
+            }
+            g.setOpacity(juce::jmin(1.0f, shownLit * 1.15f));
+            g.drawImage(glow, getLocalBounds().toFloat());
+            g.setOpacity(1.0f);
+        }
+        sui::pad(g, getLocalBounds().toFloat(), shownLit, down, selected, seed);
     }
     void poll() override
     {
@@ -274,8 +289,9 @@ public:
 
 private:
     Panel &panel;
-    float shownLit = -1.0f;
+    float shownLit = -1.0f, glowScale = 0.0f;
     bool down = false, selected = false;
+    juce::Image glow;
 };
 
 /* --------------------------------------------------------------------------------- the display --- */

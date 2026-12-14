@@ -44,6 +44,7 @@ void oledGlass(juce::Graphics &, juce::Rectangle<float> r);
 /* DAUERWELLE: a grey rubber pad lit from within (lit 0..1), a small grey button with its LED, the chrome lettering,
    the sunset pinstripe, glowing display text */
 void pad(juce::Graphics &, juce::Rectangle<float> r, float lit, bool down, bool selected, juce::uint32 seed);
+juce::Image padGlow(juce::Rectangle<float> r, juce::uint32 seed, float scale);   /* the leak round it, full strength */
 void button(juce::Graphics &, juce::Rectangle<float> r, float lit, bool down, juce::uint32 seed);
 void chromeText(juce::Graphics &, const juce::String &, juce::Rectangle<float> r, float slant);
 void sunsetStripe(juce::Graphics &, juce::Rectangle<float> r);

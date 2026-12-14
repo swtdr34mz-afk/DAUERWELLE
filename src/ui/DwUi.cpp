@@ -599,91 +599,118 @@ juce::uint32 mixSeed(juce::uint32 s) { s ^= s >> 16; s *= 0x7feb352du; s ^= s >>
 
 void pad(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, bool selected, juce::uint32 seed)
 {
-    /* the margin around the pad is its own: the glow spills onto the panel only inside the component */
-    Rng rv(seed);
+    /* a hard plastic pad of the 80s, fitted by hand: it sits a little off and a hair turned, and the light behind it
+       leaks out of the gap unevenly - here mostly top left, there stronger bottom right - never through the pad */
+    Rng rv(mixSeed(seed * 7 + 3));
     lit = juce::jlimit(0.0f, 1.0f, lit);
-    auto hole = r.reduced(r.getWidth() * 0.11f);
-    const float cr = hole.getWidth() * 0.07f;
-    if (lit > 0.01f) {   /* the light leaking out round the pad, onto the panel */
-        juce::ColourGradient spill(col::glow.withAlpha(0.32f * lit), hole.getCentreX(), hole.getCentreY(), col::glow.withAlpha(0.0f),
-                                   hole.getCentreX() + r.getWidth() * 0.5f, hole.getCentreY(), true);
-        g.setGradientFill(spill);
-        g.fillRoundedRectangle(r.reduced(1.0f), r.getWidth() * 0.12f);
+    const auto ctr = r.getCentre();
+    const float dx = rv.bi() * 2.2f, dy = rv.bi() * 1.8f, rot = rv.bi() * 0.012f;
+    auto hole = r.reduced(r.getWidth() * 0.13f);
+    const float cr = hole.getWidth() * 0.06f;
+    /* the leak: each side of the gap its own strength (the soft glow outside is padGlow's picture) */
+    float side[4];
+    for (auto &w : side)
+        w = 0.15f + 0.85f * rv.next() * rv.next();
+    juce::Graphics::ScopedSaveState ss(g);
+    g.addTransform(juce::AffineTransform::rotation(rot, ctr.x, ctr.y));
+    /* the gap in the case, and the light right in it */
+    g.setColour(juce::Colour(0xff09090a));
+    g.fillRoundedRectangle(hole.expanded(3.0f), cr + 2.5f);
+    if (lit > 0.01f) {
+        g.setColour(col::glow.withAlpha(0.35f * lit));
+        g.drawRoundedRectangle(hole.expanded(1.8f).translated(dx * 0.5f, dy * 0.5f), cr + 1.5f, 1.6f);
     }
-    /* the well in the case */
-    g.setColour(juce::Colour(0xff0c0c0e));
-    g.fillRoundedRectangle(hole.expanded(2.4f), cr + 2.0f);
-    g.setColour(juce::Colour(0x22ffffff));
-    g.drawRoundedRectangle(hole.expanded(2.6f).translated(0.0f, 0.8f), cr + 2.0f, 0.7f);
-    /* the rubber: each pad sits a hair off, worn in the middle */
-    auto cap = hole.reduced(1.6f).translated(rv.bi() * 0.5f, rv.bi() * 0.4f + (down ? 1.2f : 0.0f));
-    const float tone = 0.94f + 0.08f * rv.next();
-    auto rubber = col::rubber.withMultipliedBrightness(tone);
-    juce::ColourGradient body(rubber.brighter(0.18f), cap.getRight(), cap.getY(), rubber.darker(0.35f), cap.getX(), cap.getBottom(), false);
+    /* the cap: hard satin plastic, a bevel round the top, each one a slightly different grey */
+    auto cap = hole.translated(dx, dy + (down ? 1.4f : 0.0f));
+    const float tone = 0.92f + 0.1f * rv.next();
+    auto plastic = juce::Colour(0xff6b6d71).withMultipliedBrightness(tone).interpolatedWith(juce::Colour(0xff7d7563), 0.1f * rv.next());
+    g.setColour(plastic.darker(0.55f));
+    g.fillRoundedRectangle(cap.translated(0, 2.0f), cr);
+    juce::ColourGradient body(plastic.brighter(0.14f), cap.getRight(), cap.getY(), plastic.darker(0.22f), cap.getX(), cap.getBottom(), false);
     g.setGradientFill(body);
     g.fillRoundedRectangle(cap, cr);
-    /* the rubber's fine grain */
+    auto top = cap.reduced(cap.getWidth() * 0.06f);
+    juce::ColourGradient face(plastic.brighter(0.06f), top.getX(), top.getY(), plastic.darker(0.08f), top.getX(), top.getBottom(), false);
+    g.setGradientFill(face);
+    g.fillRoundedRectangle(top, cr * 0.8f);
     {
-        juce::Graphics::ScopedSaveState ss(g);
-        juce::Path clip;
-        clip.addRoundedRectangle(cap, cr);
-        g.reduceClipRegion(clip);
+        juce::Graphics::ScopedSaveState s2(g);
+        g.reduceClipRegion(top.toNearestInt());
+        /* the mould's fine grain, the lamp's soft reflection (top right), a worn shiny centre, grime at the rim */
         juce::Random rnd((juce::int64)seed);
-        const int n = (int)(cap.getWidth() * cap.getHeight() / 9.0f);
-        for (int i = 0; i < n; i++) {
-            float x = cap.getX() + rnd.nextFloat() * cap.getWidth(), y = cap.getY() + rnd.nextFloat() * cap.getHeight();
-            g.setColour(rnd.nextBool() ? juce::Colour(0x0cffffff) : juce::Colour(0x10000000));
-            g.fillRect(x, y, 0.8f, 0.8f);
+        for (int i = 0, n = (int)(top.getWidth() * top.getHeight() / 14.0f); i < n; i++) {
+            g.setColour(rnd.nextBool() ? juce::Colour(0x08ffffff) : juce::Colour(0x0a000000));
+            g.fillRect(top.getX() + rnd.nextFloat() * top.getWidth(), top.getY() + rnd.nextFloat() * top.getHeight(), 0.7f, 0.7f);
         }
-        /* lit from within: the middle almost white, magenta to the edge */
-        if (lit > 0.01f) {
-            const float cx = cap.getCentreX(), cy = cap.getCentreY();
-            juce::ColourGradient in(juce::Colour(0xfffff0fa).withAlpha(0.85f * lit), cx, cy, col::glow.withAlpha(0.75f * lit), cx + cap.getWidth() * 0.42f, cy, true);
-            in.addColour(0.55, col::glow.brighter(0.4f).withAlpha(0.8f * lit));
-            g.setGradientFill(in);
-            g.fillRoundedRectangle(cap, cr);
-            juce::ColourGradient edge(col::glow.withAlpha(0.0f), cx, cy, col::glow.darker(0.6f).withAlpha(0.55f * lit), cx + cap.getWidth() * 0.62f, cy, true);
-            g.setGradientFill(edge);
-            g.fillRoundedRectangle(cap, cr);
-        }
-        /* forty years of hands: patches where the rubber faded, grime at the rim */
-        for (int k = 0; k < 3; k++) {
-            const float px = cap.getX() + cap.getWidth() * (0.15f + 0.7f * rv.next()), py = cap.getY() + cap.getHeight() * (0.15f + 0.7f * rv.next());
-            const float pr = cap.getWidth() * (0.12f + 0.2f * rv.next());
-            juce::ColourGradient patch(juce::Colour(0xff8c8470).withAlpha(0.05f + 0.05f * rv.next()), px, py, juce::Colour(0x008c8470), px + pr, py, true);
-            g.setGradientFill(patch);
-            g.fillEllipse(px - pr, py - pr, pr * 2, pr * 2);
-        }
-        {
-            juce::ColourGradient rim(juce::Colour(0x00000000), cap.getCentreX(), cap.getCentreY(), juce::Colour(0x40140e08), cap.getRight(), cap.getBottom(), true);
-            g.setGradientFill(rim);
-            g.fillRect(cap);
-        }
-        /* thumb shine where the hands go, dirt at the lower edge */
-        {
-            const float sx = cap.getCentreX() + rv.bi() * 4.0f, sy = cap.getCentreY() + cap.getHeight() * 0.05f;
-            juce::ColourGradient sh(juce::Colours::white.withAlpha(0.03f + 0.02f * rv.next()), sx, sy, juce::Colours::white.withAlpha(0.0f), sx + cap.getWidth() * 0.4f, sy, true);
-            g.setGradientFill(sh);
-            g.fillRect(cap);
-        }
-        juce::ColourGradient dirt(juce::Colour(0x00000000), cap.getX(), cap.getBottom() - cap.getHeight() * 0.22f, juce::Colour(0x30160e08), cap.getX(), cap.getBottom(), false);
-        g.setGradientFill(dirt);
-        g.fillRect(cap);
-        if (rv.next() < 0.35f) {   /* a small scratch now and then */
-            float x = cap.getX() + cap.getWidth() * (0.2f + 0.6f * rv.next()), y = cap.getY() + cap.getHeight() * (0.2f + 0.6f * rv.next());
-            g.setColour(juce::Colour(0x18ffffff));
-            g.drawLine(x, y, x + 6.0f + 6.0f * rv.next(), y + 2.0f * rv.bi(), 0.6f);
+        juce::ColourGradient lamp(juce::Colours::white.withAlpha(0.07f), top.getRight(), top.getY(), juce::Colours::white.withAlpha(0.0f), top.getCentreX(), top.getCentreY(), true);
+        g.setGradientFill(lamp);
+        g.fillRect(top);
+        const float sx = top.getCentreX() + rv.bi() * 5.0f, sy = top.getCentreY() + rv.bi() * 4.0f;
+        juce::ColourGradient worn(juce::Colours::white.withAlpha(0.04f + 0.03f * rv.next()), sx, sy, juce::Colours::white.withAlpha(0.0f), sx + top.getWidth() * 0.35f, sy, true);
+        g.setGradientFill(worn);
+        g.fillRect(top);
+        juce::ColourGradient grime(juce::Colour(0x00000000), top.getCentreX(), top.getCentreY(), juce::Colour(0x3a140e08), top.getRight(), top.getBottom(), true);
+        g.setGradientFill(grime);
+        g.fillRect(top);
+        for (int k = 0; k < 2; k++)
+            if (rv.next() < 0.5f) {
+                float x = top.getX() + top.getWidth() * (0.15f + 0.7f * rv.next()), y = top.getY() + top.getHeight() * (0.15f + 0.7f * rv.next());
+                g.setColour(juce::Colour(0x1effffff));
+                g.drawLine(x, y, x + 5.0f + 9.0f * rv.next(), y + 3.0f * rv.bi(), 0.5f);
+            }
+    }
+    /* the bevel catches the lamp on its upper right edges */
+    g.setColour(juce::Colour(0x38ffffff));
+    g.drawLine(cap.getX() + cr, cap.getY() + 0.6f, cap.getRight() - cr, cap.getY() + 0.6f, 0.8f);
+    g.drawLine(cap.getRight() - 0.6f, cap.getY() + cr, cap.getRight() - 0.6f, cap.getBottom() - cr, 0.6f);
+    /* the glow from the gap shows on the cap's side walls - only where it leaks */
+    if (lit > 0.01f) {
+        const juce::Point<float> ends[4][2] = {{cap.getTopLeft(), cap.getTopRight()}, {cap.getTopRight(), cap.getBottomRight()},
+                                               {cap.getBottomRight(), cap.getBottomLeft()}, {cap.getBottomLeft(), cap.getTopLeft()}};
+        for (int k = 0; k < 4; k++) {
+            g.setColour(col::glow.withAlpha(0.5f * lit * side[k]));
+            g.drawLine({ends[k][0], ends[k][1]}, 1.2f);
         }
     }
-    /* the lamp catches the upper right rim */
-    g.setColour(juce::Colour(0x30ffffff));
-    g.drawLine(cap.getX() + cr, cap.getY() + 0.7f, cap.getRight() - cr, cap.getY() + 0.7f, 0.8f);
-    g.setColour(juce::Colour(0x1affffff));
-    g.drawLine(cap.getRight() - 0.7f, cap.getY() + cr, cap.getRight() - 0.7f, cap.getBottom() - cr, 0.7f);
-    if (selected) {   /* the selected pad: a thin line of light under its rim */
-        g.setColour(col::glow.withAlpha(0.9f));
-        g.drawRoundedRectangle(hole.expanded(1.2f), cr + 1.0f, 1.2f);
+    if (selected) {
+        g.setColour(col::glow.withAlpha(0.7f));
+        g.drawRoundedRectangle(hole.expanded(3.6f), cr + 3.0f, 1.0f);
     }
+}
+
+juce::Image padGlow(juce::Rectangle<float> r, juce::uint32 seed, float scale)
+{
+    /* the light leaking out round a pad, drawn once (full strength) and blurred: each side its own, one spot where it
+       pours out; the pad draws it at its brightness */
+    Rng rv(mixSeed(seed * 7 + 3));
+    const float dx = rv.bi() * 2.2f, dy = rv.bi() * 1.8f;
+    (void)rv.bi();
+    float side[4];
+    for (auto &w : side)
+        w = 0.15f + 0.85f * rv.next() * rv.next();
+    const float hotA = rv.next() * 6.2832f, hotW = 0.6f + 0.6f * rv.next();
+    const int W = juce::jmax(8, (int)std::ceil(r.getWidth() * scale)), H = juce::jmax(8, (int)std::ceil(r.getHeight() * scale));
+    juce::Image img(juce::Image::ARGB, W, H, true);
+    {
+        juce::Graphics g(img);
+        g.addTransform(juce::AffineTransform::translation(-r.getX(), -r.getY()).scaled(scale));
+        auto h = r.reduced(r.getWidth() * 0.13f).translated(dx, dy).expanded(2.0f);
+        const juce::Point<float> c[4][2] = {{h.getTopLeft(), h.getTopRight()}, {h.getTopRight(), h.getBottomRight()},
+                                            {h.getBottomRight(), h.getBottomLeft()}, {h.getBottomLeft(), h.getTopLeft()}};
+        for (int k = 0; k < 4; k++) {
+            g.setColour(col::glow.withAlpha(juce::jlimit(0.0f, 1.0f, side[k])));
+            g.drawLine({c[k][0], c[k][1]}, 10.0f);
+        }
+        const float hx = h.getCentreX() + std::cos(hotA) * h.getWidth() * 0.5f, hy = h.getCentreY() + std::sin(hotA) * h.getHeight() * 0.5f;
+        g.setColour(col::glow.withAlpha(juce::jlimit(0.0f, 1.0f, 0.8f * hotW)));
+        g.fillEllipse(hx - 10.0f, hy - 10.0f, 20.0f, 20.0f);
+    }
+    /* soft: a few passes of a wide blur, inside the picture (it ends well inside the pad's own box) */
+    juce::ImageConvolutionKernel k(juce::jmax(7, (int)(13 * scale) | 1));
+    k.createGaussianBlur(6.5f * scale);
+    for (int i = 0; i < 2; i++)
+        k.applyToImage(img, img, img.getBounds());
+    return img;
 }
 
 void button(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, juce::uint32 seed)
@@ -695,7 +722,9 @@ void button(juce::Graphics &g, juce::Rectangle<float> r, float lit, bool down, j
     ledDot(g, {hole.getCentreX(), r.getY() + r.getHeight() * 0.2f}, juce::jmax(1.8f, r.getHeight() * 0.055f), lit, col::glow);
     g.setColour(juce::Colour(0xff0b0b0d));
     g.fillRoundedRectangle(hole.expanded(1.8f), cr + 1.5f);
-    auto cap = hole.reduced(1.2f).translated(rv.bi() * 0.35f, rv.bi() * 0.25f + (down ? 1.0f : 0.0f));
+    juce::Graphics::ScopedSaveState turned(g);
+    g.addTransform(juce::AffineTransform::rotation(rv.bi() * 0.02f, hole.getCentreX(), hole.getCentreY()));
+    auto cap = hole.reduced(1.2f).translated(rv.bi() * 1.3f, rv.bi() * 0.9f + (down ? 1.0f : 0.0f));
     /* forty years: the grey plastic yellowed a little (each its own), the edge grimy */
     auto c = col::button.withMultipliedBrightness(0.93f + 0.08f * rv.next()).interpolatedWith(juce::Colour(0xff8a7f5e), 0.08f + 0.16f * rv.next());
     juce::ColourGradient body(c.brighter(0.2f), cap.getRight(), cap.getY(), c.darker(0.4f), cap.getX(), cap.getBottom(), false);

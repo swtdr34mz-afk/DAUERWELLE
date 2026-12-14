@@ -96,6 +96,19 @@ def room_ir(t60, n_sec, bright=7000.0, width=1.0):
     return ir / np.sqrt((ir ** 2).sum() / 2)
 
 
+def nonlin_ir(ms, bright=7000.0, dark=200.0, rise=0.15):
+    """the gated reverb of the 80s digital units: a dense burst of reflections that does not decay - it holds (even
+    swells a little) for its time, then stops dead in a few milliseconds. This is the gated snare."""
+    n = int(ms * 1e-3 * SR)
+    t = np.arange(n) / n
+    env = (0.85 + rise * t) * np.minimum(1, t * n / (0.003 * SR))
+    end = int(0.004 * SR)
+    env[-end:] *= np.linspace(1, 0, end) ** 2
+    ir = rng.standard_normal((n, 2)) * env[:, None]
+    ir = biquad(biquad(ir, 'lp', bright, 0.6), 'hp', dark, 0.7)
+    return ir / np.sqrt((ir ** 2).sum() / 2)
+
+
 def gate_env(n, open_ms, close_ms=18.0, pre_ms=0.0):
     t = np.arange(n) / SR * 1000
     g = np.where(t < pre_ms + open_ms, 1.0, np.exp(-(t - pre_ms - open_ms) / close_ms))
@@ -337,23 +350,46 @@ def snare_src(name):
     f = sorted(os.listdir(os.path.join(FS, 'Samples', d, 'top')))[-1]
     return mono(fload(d + 'top/' + f) + fload(d + 'btm/' + f) * 0.4 + fload(d + 'oh/' + f) * 0.45)
 
-def snare_80s(x, length, keep, fade, body=3.0, crack=4.0, space=None, amount=0.0, gate=None, squash=False):
-    s = pad_to(x, length)
-    s = eq(s, ('hp', 90), ('peak', 210, 1.0, body), ('peak', 620, 1.2, -3), ('high', 5500, 0.7, crack), ('lp', 15000, 0.7))
-    s = comp(s, -18, 4, 3, 100, 5)
-    s = tape(norm(s, 0), 1.3)
-    if space is not None:
-        s = verb(s, space, amount, gate, squash=squash)
-    return trim(soft_end(norm(s, 0), keep, fade), length)
+def snare_wood(name, wires=0.25):
+    """the top mic: stick and wood; only a little of the wires underneath"""
+    d = name + '_basic/'
+    f = sorted(os.listdir(os.path.join(FS, 'Samples', d, 'top')))[-1]
+    return mono(fload(d + 'top/' + f) + fload(d + 'btm/' + f) * wires)
 
-sn_maple, sn_alu, sn_steel = snare_src('14p'), snare_src('14a'), snare_src('14s')
-ROOM = room_ir(1.6, 1.8, 7500)
-write('sw_snare_dry', snare_80s(sn_maple, 0.6, 220, 300))
-write('sw_snare_room', snare_80s(sn_alu, 0.9, 380, 400, space=ROOM, amount=0.5, gate=260))
-write('sw_snare_gated', snare_80s(sn_alu, 0.8, 360, 260, body=4.0, space=ROOM, amount=0.85, gate=330, squash=True))
-write('sw_snare_plate', snare_80s(sn_maple, 2.4, 1400, 900, space=PLATE_BIG, amount=0.6))
-write('sw_snare_midnight', snare_80s(snare_src('14t'), 2.6, 1500, 1000, body=4.5, space=PLATE_BIG, amount=0.75))
-write('sw_snare_crack', snare_80s(sn_steel, 0.6, 200, 300, body=1.5, crack=6.0))
+
+def attack(x, amount, ms=6):
+    """more crack: the first milliseconds of each hit lifted (the fast envelope over the slow one)"""
+    lev = np.abs(x).max(1)
+    f = signal.lfilter([1 - np.exp(-1 / (0.0005 * SR))], [1, -np.exp(-1 / (0.0005 * SR))], lev)
+    sl = signal.lfilter([1 - np.exp(-1 / (ms * 1e-3 * SR))], [1, -np.exp(-1 / (ms * 1e-3 * SR))], lev)
+    g = 1 + amount * np.clip((f - sl) / (f + 1e-9), 0, 1)
+    return x * g[:, None]
+
+
+def snare_80s(x, length, gate_ms=None, wet=0.0, wood=4.0, stick=3.0, crack=1.0, bright=7000.0):
+    s = pad_to(x, length)
+    s = eq(s, ('hp', 100), ('peak', 230, 1.0, wood), ('peak', 750, 1.4, -2.5), ('peak', 2600, 1.3, stick),
+           ('high', 8000, 0.7, 1.5), ('lp', 14000, 0.7))
+    s = attack(s, crack)
+    s = comp(s, -16, 4, 10, 90, 4)        # a slow attack: the crack goes through untouched
+    s = tape(norm(s, 0), 1.35)
+    if gate_ms:
+        ir = nonlin_ir(gate_ms, bright)
+        w = signal.fftconvolve(mono(s), ir, axes=0)[: len(s)]
+        w = comp(w, -24, 6, 1, 60, 8)     # squashed flat, like the room mics of the time
+        s = norm(s, 0) + norm(w, 0) * wet
+        end = int((gate_ms + 25) * 1e-3 * SR)   # dead after the gate: no tail
+        s = fit(s, max(end, 1))
+        return trim(norm(s, 0), min(length, (gate_ms + 25) / 1000))
+    return trim(soft_end(norm(s, 0), 150, 200), length)
+
+sn_maple, sn_alu, sn_steel = snare_wood('14p'), snare_wood('14a'), snare_wood('14s')
+write('sw_snare_dry', snare_80s(sn_maple, 0.45))
+write('sw_snare_room', snare_80s(sn_alu, 0.5, gate_ms=180, wet=0.55))
+write('sw_snare_gated', snare_80s(sn_alu, 0.5, gate_ms=290, wet=0.8, wood=5.0, crack=1.5))
+write('sw_snare_plate', trim(soft_end(norm(verb(snare_80s(sn_maple, 2.4), PLATE_BIG, 0.55), 0), 1300, 900), 2.4))
+write('sw_snare_midnight', trim(soft_end(norm(verb(snare_80s(snare_wood('14t', 0.35), 2.6, wood=5.0), PLATE_BIG, 0.7), 0), 1500, 1000), 2.6))
+write('sw_snare_crack', snare_80s(sn_steel, 0.45, wood=2.0, stick=4.0, crack=2.0))
 
 # ------------------------------------------------------------------------------------------- claps, rims ---
 clap_real = mono(fload('xtra_claps/clap_stack_rr1.flac') + fload('xtra_claps/clap_stack_rr2.flac') * 0.8)
@@ -375,33 +411,30 @@ def fundamental(x):
     band = (f > 50) & (f < 400)
     return float(f[band][np.argmax(spec[band])])
 
-def tom81(name, file, length, gate, belly, bite_f, bite, low_f, low, room_amt=0.95):
+def tom81(name, file, length, gate, belly, bite_f, bite, low_f, low, wet=0.75, bright=4200.0):
     T = f'{name}/center/'
     n = int(length * SR)
-    close = mono(pad_to(load(T + 'cl/' + file), length))
-    room = pad_to(load(T + 'oh/' + file), length)
+    close = mono(pad_to(load(T + 'cl/' + file), length))   # (the room mics carry the snare's wires: not used)
     f0 = fundamental(close)
-    # the close mic: the stick's bite, the body, the boxy middle out
-    c = eq(close, ('hp', 45), ('low', low_f, 0.8, low), ('peak', 450, 1.1, -5), ('peak', bite_f, 1.2, bite), ('high', 8000, 0.7, 2))
-    c = comp(c, -18, 4, 4, 120, 5)
-    # the belly: a tuned body falling into the drum's own pitch
+    c = eq(close, ('hp', 45), ('low', low_f, 0.8, low), ('peak', 480, 1.0, -6), ('peak', bite_f, 1.1, bite),
+           ('lp', 9000, 0.7))
+    c = attack(c, 1.2, 8)
+    c = comp(c, -18, 4, 8, 140, 5)
     t = np.arange(n) / SR
-    body = osc(n, f0 * 1.45, f0, 0.07) * np.exp(-t / (0.25 + 0.35 * belly)) * np.minimum(1, t / 0.002)
+    body = osc(n, f0 * 1.5, f0, 0.06) * np.exp(-t / (0.22 + 0.4 * belly)) * np.minimum(1, t / 0.002)
     c = norm(c, 0) + norm(stereo(body), 0) * belly
-    # the room: listen-mic squash, a bright room behind it, the gate
-    r = comp(room, -38, 20, 0.3, 90, 20)
-    r = signal.fftconvolve(mono(r), ROOM81, axes=0)[:n] * 0.6 + r
-    r = norm(r, 0) * gate_env(n, gate, 26)
-    y = norm(c, 0) + r * room_amt
-    y = tape(norm(y, 0), 1.6)
-    y = comp(y, -12, 3, 8, 150, 2)
-    return trim(soft_end(norm(y, 0), gate + 40, 220), length)
+    c = tape(norm(c, 0), 1.5)
+    w = signal.fftconvolve(mono(c), nonlin_ir(gate, bright, 70, 0.25), axes=0)[:n]
+    w = comp(w, -26, 6, 1, 80, 8)
+    y = norm(c, 0) + norm(w, 0) * wet
+    end = int((gate + 30) * 1e-3 * SR)
+    return trim(norm(fit(y, min(n, end)), 0), min(length, (gate + 30) / 1000))
 
 ROOM81 = room_ir(1.4, 1.6, 9000, 0.7)
-write('sw_tom81_1', tom81('tom_14', 't14_vl6_rr1.flac', 0.85, 390, 0.12, 3200, 6, 180, 2))
-write('sw_tom81_2', tom81('tom_15', 't15_vl6_rr1.flac', 0.9, 410, 0.18, 2800, 5, 150, 3))
-write('sw_tom81_3', tom81('tom_18', 't18_vl6_rr1.flac', 1.0, 440, 0.32, 2400, 3, 110, 5))
-write('sw_tom81_4', tom81('tom_22', 't22_vl7_rr1.flac', 1.15, 480, 0.45, 2000, 2, 85, 6))
+write('sw_tom81_1', tom81('tom_14', 't14_vl6_rr1.flac', 0.85, 380, 0.15, 1800, 6, 180, 3))
+write('sw_tom81_2', tom81('tom_15', 't15_vl6_rr1.flac', 0.9, 400, 0.22, 1600, 5, 150, 4))
+write('sw_tom81_3', tom81('tom_18', 't18_vl6_rr1.flac', 1.0, 430, 0.35, 1400, 3, 110, 6, bright=3600))
+write('sw_tom81_4', tom81('tom_22', 't22_vl7_rr1.flac', 1.15, 470, 0.5, 1200, 2, 80, 7, bright=3200))
 
 # ------------------------------------------------------------------------------- Simmons-style toms (synth) ---
 def simmons(f0, length=1.6, bend=1.0, verb_amt=0.55):
