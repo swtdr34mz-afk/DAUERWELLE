@@ -66,6 +66,19 @@ int main(int argc, char **argv)
 {
     loadKit(argc > 1 ? argv[1] : KIT_DIR);
     CHECK(presetSoundsOk(), "a kit names a sound that does not exist");
+    /* every pad plays what its name says (a hat on TOM 1 was a real report) */
+    {
+        static const char *const WANT[NPAD] = {"KICK", "SNARE", "CLAP", "HAT", "HAT", "HAT", "TOM", "TOM", "TOM", "TOM", "CYMBAL", nullptr};
+        std::vector<float> v(NPARAMS);
+        for (int k = 0; k < numPresets(); k++) {
+            presetValues(k, v.data());
+            for (int p = 0; p < NPAD; p++)
+                if (WANT[p]) {
+                    const int s = (int)std::lround(v[(size_t)padParam(p, PP_SOUND)]);
+                    CHECK(!std::strcmp(soundGroup(s), WANT[p]), "kit %s: pad %s plays %s (%s)", presetName(k), PAD_NAME[p], soundName(s), soundGroup(s));
+                }
+        }
+    }
     /* the ANALOG library: every sound there, not silent, not endless */
     for (int s = NSW; s < numSounds(); s++) {
         std::vector<float> o;
