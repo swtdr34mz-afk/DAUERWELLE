@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Kits carry their samples: saving a kit packs each pad's own sample into the .dwkit (lossless FLAC), so one file is the whole kit and can be shared. On another computer the samples unpack to Documents/DAUERWELLE/Samples.
 
 ## 1.0.4
 - CLAP and CLAP STACK are real hand claps now: a few hands, the body around 1 kHz, a short room. Before, they were thin and fizzy like a hat.

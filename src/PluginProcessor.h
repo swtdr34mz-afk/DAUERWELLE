@@ -48,6 +48,7 @@ public:
         juce::String name;
         std::vector<float> v;
         juce::StringArray samples;   /* the pads' own samples (paths, empty: the library sound) */
+        juce::File file;             /* the .dwkit: its embedded samples are read when the kit is picked */
     };
     std::vector<UserPreset> userPresets;
     std::vector<juce::String> userCategories;
@@ -64,6 +65,9 @@ public:
 
     /* your own samples: loaded here (message thread), handed to the engine */
     bool loadSample(int pad, const juce::File &f);
+    /* a kit file carries its samples (FLAC inside the .dwkit), so it can be shared as one file */
+    static juce::MemoryBlock encodeFlac(const std::vector<float> &mono, double rate);
+    bool decodeSample(const juce::MemoryBlock &flac, std::vector<float> &mono, double &rate);
     void clearSample(int pad);
     juce::String sampleFile(int pad) const { return samplePath[(size_t)pad]; }
 
@@ -91,6 +95,10 @@ private:
     bool fresh = true;
     int program = 0;
     std::array<juce::String, dw::NPAD> samplePath;
+    struct Smp { std::vector<float> mono; double rate = 0; juce::String name; };
+    std::array<Smp, dw::NPAD> smp;   /* what each pad holds, kept to write it into a kit */
+    void setSampleData(int pad, std::vector<float> mono, double rate, const juce::String &name, const juce::String &path);
+    void applyKitSamples(const juce::File &kit, const juce::StringArray &paths);
     juce::AudioFormatManager formats;
     struct C { int c, a, b; float x; };
     juce::AbstractFifo fifo{256};
