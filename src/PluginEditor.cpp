@@ -1042,7 +1042,7 @@ void Panel::copyPattern()
     proc.setValue(G_PATTERN, (float)to);
     char v[16];
     paramText(G_PATTERN, (float)to, v, sizeof v);
-    say(juce::String("COPIED > ") + v, "EDIT IT, RECORD INTO IT");
+    say(juce::String("COPIED > ") + juce::String(v), "EDIT IT, RECORD INTO IT");
 }
 
 void Panel::erase(bool whole)
