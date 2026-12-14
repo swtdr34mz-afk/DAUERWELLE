@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.3
 - SWTD Link: in D4WN the rack shows the pads and the playing pattern, and the own sequencer stays quiet while D4WN plays the steps
 
 ## 1.0.2
