@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Kits no longer store where your samples came from: only the file name and the sound itself go into the .dwkit, so a shared kit shows no folders or user names.
 
 ## 1.0.5
 - Kits carry their samples: saving a kit packs each pad's own sample into the .dwkit (lossless FLAC), so one file is the whole kit and can be shared. On another computer the samples unpack to Documents/DAUERWELLE/Samples.
