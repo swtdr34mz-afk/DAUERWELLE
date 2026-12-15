@@ -1627,7 +1627,8 @@ DauerwelleEditor::DauerwelleEditor(DauerwelleProcessor &p) : AudioProcessorEdito
     setSize((int)std::lround(W * sc.start), (int)std::lround(H * sc.start));
     help.withManual(kManual, juce::String::fromUTF8("DAUERWELLE"));
     addAndMakeVisible(help);
-    help.place(0.955f, 0.095f, 0.018f);
+    help.kofiSide(-1);   /* Ko-fi left of the ?, the pair centred between SEQ and the edge */
+    help.place(0.9476f, 0.095f, 0.018f);
     swtd::fitToScreen(*this);
     tips.setFinder([](juce::Component &c, juce::Point<int>) -> swtd::Found {
         if (auto *k = dynamic_cast<Knob *>(&c)) return k->tip();
@@ -1674,7 +1675,7 @@ void DauerwelleEditor::resized()
 {
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
-    help.place(0.955f, 0.095f, 0.018f);
+    help.place(0.9476f, 0.095f, 0.018f);
     const float s = (float)getWidth() / (float)DauerwellePanel::W;
     zoom.resized();
     if (!sized)
