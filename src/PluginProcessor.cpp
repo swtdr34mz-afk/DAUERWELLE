@@ -132,7 +132,9 @@ int DauerwelleProcessor::writePreset(const juce::String &name)
         const auto &s = smp[(size_t)p];
         if (samplePath[(size_t)p].isEmpty() || s.mono.empty())
             continue;
-        xml.setAttribute("sample" + juce::String(p + 1), samplePath[(size_t)p]);
+        /* only the file's name, never the folder it came from: a shared kit must not carry the user's disk
+           layout or user name */
+        xml.setAttribute("sample" + juce::String(p + 1), s.name);
         /* the sound itself, lossless: the kit works on any computer */
         auto *e = xml.createNewChildElement("SAMPLE");
         e->setAttribute("pad", p + 1);
@@ -188,8 +190,8 @@ void DauerwelleProcessor::applyKitSamples(const juce::File &kit, const juce::Str
         }
         /* the original file where it still is; else the copy inside the kit, written out once to
            Documents/DAUERWELLE/Samples/<kit> so the project can find it again */
-        if (juce::File(path).existsAsFile() && loadSample(p, juce::File(path)))
-            continue;
+        if (juce::File::isAbsolutePath(path) && juce::File(path).existsAsFile() && loadSample(p, juce::File(path)))
+            continue;   /* an older kit that only knew the path */
         bool ok = false;
         if (xml != nullptr)
             for (auto *e : xml->getChildWithTagNameIterator("SAMPLE")) {
