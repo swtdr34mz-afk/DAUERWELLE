@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.6
 - Kits no longer store where your samples came from: only the file name and the sound itself go into the .dwkit, so a shared kit shows no folders or user names.
 
 ## 1.0.5
