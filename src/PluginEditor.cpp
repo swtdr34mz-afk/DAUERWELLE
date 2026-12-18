@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "WindowMath.h"
@@ -131,7 +132,7 @@ public:
             return;
         startY = e.position.y;
         startV = prmp->getValue();
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         panel.touch(index);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -148,14 +149,14 @@ public:
             return;
         }
         if (prmp)
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
     }
     void mouseDoubleClick(const juce::MouseEvent &) override
     {
         if (prmp) {
-            prmp->beginChangeGesture();
+            swtd::gestureBegin(prmp);
             prmp->setValueNotifyingHost(prmp->getDefaultValue());
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
             panel.touch(index);
         }
     }
@@ -163,9 +164,8 @@ public:
     {
         if (!prmp)
             return;
-        prmp->beginChangeGesture();
         prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, prmp->getValue() + w.deltaY * 0.05f));
-        prmp->endChangeGesture();
+        swtd::gestureTouch(this, prmp);
         panel.touch(index);
     }
     swtd::Found tip() const
@@ -219,7 +219,7 @@ public:
             return;
         start = horizontal ? e.position.x : e.position.y;
         startV = prmp->getValue();
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         panel.touch(index);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -238,14 +238,14 @@ public:
             return;
         }
         if (prmp)
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
     }
     void mouseDoubleClick(const juce::MouseEvent &) override
     {
         if (prmp) {
-            prmp->beginChangeGesture();
+            swtd::gestureBegin(prmp);
             prmp->setValueNotifyingHost(prmp->getDefaultValue());
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
             panel.touch(index);
         }
     }
@@ -253,9 +253,8 @@ public:
     {
         if (!prmp)
             return;
-        prmp->beginChangeGesture();
         prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, prmp->getValue() + w.deltaY * 0.05f));
-        prmp->endChangeGesture();
+        swtd::gestureTouch(this, prmp);
         panel.touch(index);
     }
     swtd::Found tip() const { return {prmp, index >= NGLOBAL ? "PAD " + name : name}; }
@@ -857,9 +856,9 @@ void Panel::build()
         b->press = [this, p](bool down, const juce::ModifierKeys &) {
             if (!down)
                 return;
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->getValue() > 0.5f ? 0.0f : 1.0f);
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
             touch(R_MODE);
         };
     }
@@ -988,9 +987,9 @@ void Panel::build()
         outs->lit = [po] { return po->getValue() > 0.5f ? 1.0f : 0.0f; };
         outs->press = [this, po](bool d, const juce::ModifierKeys &) {
             if (!d) return;
-            po->beginChangeGesture();
+            swtd::gestureBegin(po);
             po->setValueNotifyingHost(po->getValue() > 0.5f ? 0.0f : 1.0f);
-            po->endChangeGesture();
+            swtd::gestureEnd(po);
             touch(G_OUTS);
         };
         auto *sq = btnAt(studioParts, r(10).translated(80.0f, 0), "MIDI");   /* INT / MIDI: the host's notes only */
@@ -999,9 +998,9 @@ void Panel::build()
         sq->lit = [ps] { return ps->getValue() > 0.5f ? 1.0f : 0.0f; };
         sq->press = [this, ps](bool d, const juce::ModifierKeys &) {
             if (!d) return;
-            ps->beginChangeGesture();
+            swtd::gestureBegin(ps);
             ps->setValueNotifyingHost(ps->getValue() > 0.5f ? 0.0f : 1.0f);
-            ps->endChangeGesture();
+            swtd::gestureEnd(ps);
             touch(G_SEQ);
         };
         for (int p = 0; p < NPAD; p++) {
@@ -1109,9 +1108,9 @@ void Panel::stepParam(int prm, int d)
     if (pd.kind == I && (prm == G_QUANT || prm == G_PATTERN || prm >= NGLOBAL))   /* (round and round) */
         v = v > pd.max ? pd.min : (v < pd.min ? pd.max : v);
     v = juce::jlimit(pd.min, pd.max, v);
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     p->setValueNotifyingHost(p->convertTo0to1(v));
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
     touch(prm);
 }
 

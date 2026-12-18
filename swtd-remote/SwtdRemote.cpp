@@ -1,4 +1,5 @@
 #include "SwtdRemote.h"
+#include "../src/SwtdGesture.h"
 
 #include "qrcodegen/qrcodegen.hpp"
 
@@ -326,10 +327,10 @@ namespace swtd::remote
                 const double v = arg ("v").getDoubleValue();
                 // each set comes on its own connection and Wi-Fi can deliver them out of order: one older than the
                 // last of that control is dropped (else a fast swipe jumps back and forth)
-                if (action == "set" && arg ("s").isNotEmpty())
+                if ((action == "set" || action == "default") && arg ("s").isNotEmpty())
                 {
                     const double sq = arg ("s").getDoubleValue();
-                    auto& last = lastSeq[id];
+                    auto& last = lastSeq[arg ("c").substring (0, 16) + "|" + id];
                     if (sq < last) { respond (s, 200, "application/json", "{\"ok\":true}"); return; }
                     last = sq;
                 }
@@ -738,7 +739,7 @@ namespace swtd::remote
             stopTimer();
            #if SWTD_REMOTE_PARAMS
             for (auto& c : controls)
-                if (c.gestureMs != 0) { c.param->endChangeGesture(); c.gestureMs = 0; }
+                if (c.gestureMs != 0) { swtd::gestureEnd(c.param); c.gestureMs = 0; }
            #endif
             s.setValue ("enabled", false);
             s.saveIfNeeded();
@@ -920,7 +921,7 @@ namespace swtd::remote
         {
             if (! c->steps.isEmpty() && action != "default")
                 v = c->param->convertTo0to1 (c->param->convertFrom0to1 (v));   // snap to a step
-            if (c->gestureMs == 0) c->param->beginChangeGesture();
+            if (c->gestureMs == 0) swtd::gestureBegin(c->param);
             c->gestureMs = (int) msNow();
             c->param->setValueNotifyingHost (v);
         }
@@ -934,7 +935,7 @@ namespace swtd::remote
         const auto t = (int) msNow();
        #if SWTD_REMOTE_PARAMS
         for (auto& c : controls)
-            if (c.gestureMs != 0 && t - c.gestureMs > 400) { c.param->endChangeGesture(); c.gestureMs = 0; }
+            if (c.gestureMs != 0 && t - c.gestureMs > 400) { swtd::gestureEnd(c.param); c.gestureMs = 0; }
        #else
         juce::ignoreUnused (t);
        #endif
