@@ -5,6 +5,7 @@
  * Documents/DAUERWELLE/Kits), your own samples on the pads (WAV, AIFF, FLAC), the patterns you change (saved with the
  * project), MIDI in (General MIDI drum notes, 60-71 the twelve pads), a stereo out per pad when OUTS is SPLIT. */
 #pragma once
+#include <memory>
 #include <array>
 #include <atomic>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -14,6 +15,9 @@
 
 class DauerwelleProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
