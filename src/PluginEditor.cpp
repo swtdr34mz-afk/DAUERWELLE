@@ -1685,4 +1685,13 @@ void DauerwelleEditor::resized()
     winsize::remember("DAUERWELLE", (double)s);
 }
 
-juce::AudioProcessorEditor *DauerwelleProcessor::createEditor() { return new DauerwelleEditor(*this); }
+namespace { struct UiKeep {
+    juce::SharedResourcePointer<sui::Resources> r0;
+};
+
+} // namespace
+
+juce::AudioProcessorEditor *DauerwelleProcessor::createEditor() {
+    /* the drawn panel (knobs, keys, textures) kept while the plugin is loaded, not only while a window is open:
+       closing and opening the editor draws nothing again (freed with this instance, on the message thread) */
+    if (!uiKeep) uiKeep = std::make_shared<UiKeep>(); return new DauerwelleEditor(*this); }
