@@ -726,6 +726,7 @@ public:
         if (v > 0 && !e.mods.isShiftDown() && !e.mods.isAltDown() && !e.mods.isCtrlDown())
             nv = 0.0f;
         painting = nv;
+        lastK = k;
         pr.command(DauerwelleProcessor::STEP, r, s, nv);
         panel.selectPad(r);
         juce::Timer::callAfterDelay(30, [sp = juce::Component::SafePointer<Grid>(this)] { if (sp) sp->repaint(); });
@@ -736,8 +737,11 @@ public:
         const int r = (int)(e.getMouseDownPosition().y / ST_ROW), k = (int)(e.position.x / ST_W);
         if (r < 0 || r >= NPAD || k < 0 || k >= 32 || k == lastK)
             return;
+        const int len = panel.proc.eng().pattern((int)std::lround(panel.proc.value(G_PATTERN))).part[juce::jlimit(0, 3, panel.proc.part.load())].length;
+        const int from = lastK < 0 ? k : lastK;   /* a fast swipe skips no step */
+        for (int i = juce::jmin(from, k); i <= juce::jmax(from, k); ++i)
+            if (panel.page * 32 + i < len) panel.proc.command(DauerwelleProcessor::STEP, r, panel.page * 32 + i, painting);
         lastK = k;
-        panel.proc.command(DauerwelleProcessor::STEP, r, panel.page * 32 + k, painting);
         repaint();
     }
     void mouseUp(const juce::MouseEvent &) override { lastK = -1; }
