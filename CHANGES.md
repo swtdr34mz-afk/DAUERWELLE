@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.4
 - Step grid: a fast swipe along a row no longer skips steps. <!-- no-announce -->
 
 ## 1.3
