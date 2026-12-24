@@ -111,7 +111,7 @@ if(DAUERWELLE_SNAPSHOT)
     juce_add_console_app(DauerwelleShot PRODUCT_NAME "DauerwelleShot")
     target_sources(DauerwelleShot PRIVATE tools/snapshot.cpp ${DW_SOURCES})
     target_include_directories(DauerwelleShot PRIVATE dsp src swtd-remote src/ui)
-    target_compile_definitions(DauerwelleShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+    target_compile_definitions(DauerwelleShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_ALSA=0 JUCE_JACK=0
         JucePlugin_Build_Standalone=0)
     target_link_libraries(DauerwelleShot PRIVATE DwData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

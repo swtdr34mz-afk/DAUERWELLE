@@ -35,6 +35,7 @@ public:
     void setView(int v);                     /* 0 PANEL, 1 SEQ, 2 SOUND */
     void pollAll();
     void copyPattern();
+    void undo(bool redo);
     void erase(bool whole);
     void loadSampleFor(int pad);
     int view = 0;
@@ -72,6 +73,7 @@ class DauerwelleEditor : public juce::AudioProcessorEditor
 public:
     explicit DauerwelleEditor(DauerwelleProcessor &);
     void resized() override;
+    bool keyPressed(const juce::KeyPress &k) override { return proc.history.key(k); }
     void setScaleFactor(float newScale) override;
     bool sized = false;
 

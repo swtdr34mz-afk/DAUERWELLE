@@ -41,6 +41,7 @@ float shapeKX(int i) { return 1150.0f + 80.0f * (float)i; }
 const char *const SHAPE_KN[4] = {"CHOKE", "LOAD", "CLEAR", "HIT"};
 /* the view keys up in the head: PANEL, SOUND, SEQ */
 juce::Rectangle<float> viewKey(int i) { return juce::Rectangle<float>(62.0f, 26.0f).withCentre({1165.0f + 76.0f * (float)i, 84.0f}); }
+juce::Rectangle<float> undoKey(int i) { return viewKey(i).translated(-182.0f, 0.0f); }
 const char *const VIEW_N[3] = {"PANEL", "SOUND", "SEQ"};
 const int VIEW_OF[3] = {0, 2, 1};
 
@@ -921,6 +922,11 @@ void Panel::build()
         b->lit = [this, v] { return view == v ? 1.0f : 0.0f; };
         b->press = [this, v](bool down, const juce::ModifierKeys &) { if (down) setView(v); };
     }
+    for (int i = 0; i < 2; i++) {   /* UNDO, REDO: beside the views, on every page */
+        auto *b = btnAt(commonParts, undoKey(i), i == 0 ? "UNDO" : "REDO");
+        b->lit = [this, i] { return (i == 0 ? proc.history.canUndo() : proc.history.canRedo()) ? 0.6f : 0.0f; };
+        b->press = [this, i](bool down, const juce::ModifierKeys &) { if (down) undo(i == 1); };
+    }
     /* TRANSPORT: A, B, THAT FILL / REC, STOP, PLAY */
     auto transport = [&](std::vector<std::unique_ptr<juce::Component>> &into, juce::Rectangle<float> a, juce::Rectangle<float> b,
                          juce::Rectangle<float> f, juce::Rectangle<float> rec, juce::Rectangle<float> stop, juce::Rectangle<float> play) {
@@ -1255,6 +1261,17 @@ void Panel::filesDropped(const juce::StringArray &files, int x, int y)
         }
 }
 
+void Panel::undo(bool redo)
+{
+    auto &h = proc.history;
+    const auto what = redo ? h.redoLabel() : h.undoLabel();
+    const bool any = redo ? h.redo() : h.undo();
+    say(redo ? "REDO" : "UNDO", any ? what : juce::String("NOTHING LEFT"));
+    for (auto &c : studioParts)
+        if (dynamic_cast<Grid *>(c.get()))
+            c->repaint();
+}
+
 void Panel::copyPattern()
 {
     const int pat = (int)std::lround(proc.value(G_PATTERN));
@@ -1441,6 +1458,10 @@ void Panel::renderBackground(juce::Graphics &g, int pageView)
         g.setColour(juce::Colour(0x26ffffff));
         g.drawRoundedRectangle(o.expanded(6.0f).translated(0, 0.8f), 5.0f, 0.8f);
     }
+    for (int i = 0; i < 2; i++) {
+        auto r = undoKey(i);
+        sui::print(g, i == 0 ? "UNDO" : "REDO", juce::Rectangle<float>(r.getX() - 6.0f, r.getBottom() + 3.0f, r.getWidth() + 12.0f, 12.0f), 8.5f);
+    }
     for (int i = 0; i < 3; i++) {   /* the view keys' names */
         auto r = viewKey(i);
         sui::print(g, VIEW_N[i], juce::Rectangle<float>(r.getX() - 6.0f, r.getBottom() + 3.0f, r.getWidth() + 12.0f, 12.0f), 8.5f);
@@ -1520,7 +1541,7 @@ void Panel::renderBackground(juce::Graphics &g, int pageView)
             if (juce::Rectangle<float>(56.0f, 66.0f).withCentre({1405.0f, 268.0f}).contains(p))
                 return true;
             for (int i = 0; i < 3; i++)
-                if (viewKey(i).expanded(4.0f).contains(p))
+                if (viewKey(i).expanded(4.0f).contains(p) || undoKey(juce::jmin(i, 1)).expanded(4.0f).contains(p))
                     return true;
             if (soundPage) {
                 if (box(420, 520, 1080, 900).contains(p))
@@ -1614,6 +1635,7 @@ void Panel::renderBackground(juce::Graphics &g, int pageView)
 /* ======================================================================================= editor === */
 DauerwelleEditor::DauerwelleEditor(DauerwelleProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
+    setWantsKeyboardFocus(true);
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, DauerwellePanel::W, DauerwellePanel::H);
     zoom.setSections(panel.zoomSections());
