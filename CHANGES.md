@@ -1,7 +1,9 @@
 # Changes
 
 ## Unreleased
-- UNDO and REDO beside the views, for steps, patterns and kit (Ctrl/Cmd + Z, with Shift to go forward). [minor] <!-- no-announce -->
+
+## 1.6
+- UNDO and REDO beside the views, for steps, patterns and kit (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->
 - In D4WN, BEAT shows the parts A, B and both fills: the machine adds its swing and humanize. <!-- no-announce -->
 
 ## 1.5
