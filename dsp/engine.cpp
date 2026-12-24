@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
 /* DAUERWELLE's engine: the pads' voices, the sequencer, GATE '81 and the TAPE bus. See dauerwelle.h. */
 #include "dauerwelle.h"
+#include "../common/SwtdLead.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -351,6 +352,14 @@ struct Engine::Impl {
     long lastStep = -1;
     int part = MAIN_A, target = 0, curPat = 0, nextPat = -1;
     int stepShown = 0;
+    bool led = false;                 /* a host leads: its notes are the steps */
+    struct Due { float vel; int wait; };
+    swtd::LeadGrid grid;
+    swtd::LeadQueue<Due> due;
+    struct Now { int at, pad; float vel; int wait; };
+    Now nows[128];
+    int nnow = 0;
+    std::atomic<uint32_t> fired[NPAD] = {};
     long barStart = 0;                /* the global step where the current part began */
 
     GateVerb gv;
@@ -504,6 +513,30 @@ struct Engine::Impl {
         w->lpA = fc > 0.45f * (float)sr ? 1.0f : 1.0f - std::exp(-2.0f * PI * fc / (float)sr);
     }
 
+    int slotNow = 0;
+    PartSeq &slotSeq(int slot) { return pat[slot < 4 ? curPat : NPATTERN - 4 + slot / 4].part[slot & 3]; }
+    bool hostHit(int pad, int slot, double beats)
+    {
+        if (pad < 0 || pad >= NPAD || slot < 0 || slot >= 16)
+            return false;
+        const PartSeq &q = slotSeq(slot);
+        const int len = std::max(1, (int)q.length);
+        const int at = grid.place(slot, std::max(16, swtd::leadRound(16, len)), beats, [&](int k) { return q.v[pad][k % len] != 0; });
+        if (at < 0)
+            return false;
+        slotNow = slot;
+        part = slot & 3;
+        float v = q.v[pad][at % len] / 127.0f;
+        int wait = 0;
+        const float hu = p[G_HUMAN];
+        if (hu > 0.001f) {
+            v = clampf(v * (1.0f - 0.25f * hu * (rng.bi() * 0.5f + 0.5f)), 0.05f, 1.0f);
+            wait = (int)((rng.bi() * 0.5f + 0.5f) * hu * 0.012f * (float)sr);
+        }
+        due.push(stepBeat(swtd::LeadGrid::sixteenth(beats)), pad, {v, wait});
+        return true;
+    }
+
     /* the sequencer's step: play it (or record into it) */
     int partLen(int pt) const { return std::max(1, (int)pat[curPat].part[pt].length); }
     void playStep(long g)
@@ -535,6 +568,7 @@ struct Engine::Impl {
                     v = clampf(v * (1.0f - 0.25f * hu * (rng.bi() * 0.5f + 0.5f)), 0.05f, 1.0f);
                     wait = (int)((rng.bi() * 0.5f + 0.5f) * hu * 0.012f * (float)sr);
                 }
+                fired[pad].fetch_add(1, std::memory_order_relaxed);
                 trigger(pad, v, wait);
             }
     }
@@ -555,6 +589,26 @@ struct Engine::Impl {
         (void)firstStep;
         cnt = 0;
         const bool host = t.hostRunning;
+        nnow = 0;
+        if (led && host) {
+            const double bps = std::max(1.0, t.bpm) / 60.0 / sr;
+            if (!wasHost)
+                part = target;
+            wasHost = run = true;
+            nowBeat = t.ppq;
+            due.take(t.ppq + bps * n - 1.0e-9, [&](double at, int pad, const Due &h) {
+                if (nnow < 128)
+                    nows[nnow++] = {std::max(0, std::min(n - 1, (int)((at - t.ppq) / bps))), pad, h.vel, h.wait};
+            });
+            const long here = swtd::LeadGrid::sixteenth(t.ppq);
+            const int slot = slotNow, len = std::max(1, (int)slotSeq(slot).length);
+            const int at = grid.pos(slot, std::max(16, swtd::leadRound(16, len)), here) % len;
+            stepShown = at;
+            barStart = here - at;
+            lastStep = nowStep = here;
+            return;
+        }
+        due.clear();
         if (p[G_SEQ] > 0.5f) {   /* MIDI: the host's notes play the pads, the own sequencer rests */
             run = false;
             wasHost = host;
@@ -638,7 +692,7 @@ struct Engine::Impl {
         takePending();
         const int pp = (int)std::lround(p[G_PATTERN]);
         if (pp != curPat && pp >= 0 && pp < NPATTERN) {
-            if (run)
+            if (run && !led)
                 nextPat = pp;
             else
                 curPat = pp;
@@ -675,6 +729,11 @@ struct Engine::Impl {
         for (int i = 0; i < n; i++) {
             while (si < cnt && lim[si] <= i)
                 playStep(stp[si++]);
+            for (int k = 0; k < nnow; k++)
+                if (nows[k].at == i) {
+                    fired[nows[k].pad].fetch_add(1, std::memory_order_relaxed);
+                    trigger(nows[k].pad, nows[k].vel, nows[k].wait);
+                }
             float a = 0, b = 0, send = 0;
             for (auto &x : v) {
                 if (!x.on)
@@ -901,6 +960,31 @@ void Engine::allOff()
     for (auto &x : d->v)
         x.fadeMul = std::exp(-1.0f / (0.005f * (float)d->sr));
 }
+void Engine::lead(bool on)
+{
+    if (on && !d->led) {
+        d->grid = {};
+        d->slotNow = d->part;
+    }
+    if (!on && d->led) {
+        d->due.clear();
+        d->run = false;
+        d->part = d->part < FILL_A ? d->part : d->target;
+        d->wasHost = false;
+    }
+    d->led = on;
+}
+bool Engine::hostHit(int pad, int slot, double beats) { return d->led && d->hostHit(pad, slot, beats); }
+PartSeq *Engine::slotPart(int slot, int *pi)
+{
+    if (slot < 0 || slot >= 16)
+        return nullptr;
+    if (pi)
+        *pi = slot < 4 ? d->curPat : NPATTERN - 4 + slot / 4;
+    return &d->slotSeq(slot);
+}
+uint32_t Engine::firedNum(int pad) const { return pad >= 0 && pad < NPAD ? d->fired[pad].load() : 0; }
+void Engine::markEdited(int i, bool on) { if (i >= 0 && i < NPATTERN) d->edited[i] = on; }
 void Engine::play(bool on)
 {
     if (on && !d->run) {

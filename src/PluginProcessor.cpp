@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DAUERWELLE) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
+#include "../common/SwtdLead.h"
 #include "SwtdLink.h"
 #include "Welcome.h"
 #include "SwtdFolder.h"
@@ -67,6 +69,7 @@ DauerwelleProcessor::DauerwelleProcessor() : AudioProcessor(buses()), apvts(*thi
     welcome::firstRun("DAUERWELLE", false);
     loadUserPresets();
     setCurrentProgram(1);   /* (the first SIGNATURE kit when the plugin opens) */
+    history.clear();
     setupRemote();
 }
 
@@ -156,8 +159,71 @@ int DauerwelleProcessor::writePreset(const juce::String &name)
     return -1;
 }
 
+void DauerwelleProcessor::beforePattern(int i, const char *what)
+{
+    history.before("pattern " + juce::String(i), what, [this, i]() -> swtd::History::Restore {
+        return [this, i, p = std::make_shared<PatternData>(engine.pattern(i)), ed = engine.userEdited(i)] {
+            engine.pattern(i) = *p;
+            engine.markEdited(i, ed);
+        };
+    });
+}
+
+void DauerwelleProcessor::beforeRecording()
+{
+    history.close();
+    history.before("recording", "RECORDING", [this]() -> swtd::History::Restore {
+        auto all = std::make_shared<std::vector<PatternData>>();
+        std::vector<bool> ed;
+        for (int i = 0; i < NPATTERN; i++) {
+            all->push_back(engine.pattern(i));
+            ed.push_back(engine.userEdited(i));
+        }
+        return [this, all, ed] {
+            for (int i = 0; i < NPATTERN; i++) {
+                engine.pattern(i) = (*all)[(size_t)i];
+                engine.markEdited(i, ed[(size_t)i]);
+            }
+        };
+    });
+    history.close();
+}
+
+/* (a kit leaves these alone: they belong to the song, not to the sounds) */
+static bool ofTheSong(int i) { return i == G_PATTERN || i == G_TEMPO || i == G_OUTS || i == G_SEQ || i == G_SWING || i == G_QUANT; }
+
+void DauerwelleProcessor::beforeKit()
+{
+    history.before("kit", "KIT", [this]() -> swtd::History::Restore {
+        std::vector<float> v;
+        for (int i = 0; i < NPARAMS; i++)
+            v.push_back(param(i)->getValue());
+        auto s = std::make_shared<std::array<Smp, NPAD>>(smp);
+        return [this, v, s, paths = samplePath, k = program] {
+            program = k;
+            for (int i = 0; i < NPARAMS; i++)
+                if (auto *p = param(i); !ofTheSong(i) && p->getValue() != v[(size_t)i]) {
+                    swtd::gestureBegin(p);
+                    p->setValueNotifyingHost(v[(size_t)i]);
+                    swtd::gestureEnd(p);
+                }
+            for (int p = 0; p < NPAD; p++) {
+                const auto &q = (*s)[(size_t)p];
+                if (q.mono.empty() && smp[(size_t)p].mono.empty())
+                    continue;
+                if (q.mono.empty())
+                    clearSample(p);
+                else
+                    setSampleData(p, q.mono, q.rate, q.name, paths[(size_t)p]);
+            }
+        };
+    });
+}
+
 void DauerwelleProcessor::setCurrentProgram(int index)
 {
+    if (index >= 0 && index < programCount() && juce::MessageManager::existsAndIsCurrentThread())
+        beforeKit();
     std::vector<float> v((size_t)NPARAMS);
     juce::StringArray smp;
     juce::File kitFile;
@@ -172,7 +238,7 @@ void DauerwelleProcessor::setCurrentProgram(int index)
     program = index;
     /* a kit keeps the pattern, the tempo and the outs: they belong to the song, not to the sounds */
     for (int i = 0; i < NPARAMS; i++)
-        if (i != G_PATTERN && i != G_TEMPO && i != G_OUTS && i != G_SEQ && i != G_SWING && i != G_QUANT)
+        if (!ofTheSong(i))
             setValue(i, v[(size_t)i]);
     applyKitSamples(kitFile, smp);
 }
@@ -310,6 +376,14 @@ void DauerwelleProcessor::clearSample(int pad)
 /* ----------------------------------------------------------------------------------- commands --- */
 void DauerwelleProcessor::command(Cmd c, int a, int b, float x)
 {
+    if (juce::MessageManager::existsAndIsCurrentThread()) {
+        const int pat = juce::jlimit(0, NPATTERN - 1, (int)std::lround(value(G_PATTERN)));
+        if (c == STEP) beforePattern(pat, "STEPS");
+        else if (c == CLEAR_TRACK || c == CLEAR_PART) beforePattern(pat, "ERASE");
+        else if (c == LENGTH) beforePattern(pat, "LENGTH");
+        else if (c == COPY_USER) beforePattern(b, "COPY");
+        else if (c == RECORD && a != 0) beforeRecording();
+    }
     const juce::ScopedLock sl(cmdLock);
     const auto w = fifo.write(1);
     if (w.blockSize1 > 0)
@@ -321,7 +395,7 @@ void DauerwelleProcessor::runCommand(const C &c)
     const int pat = (int)std::lround(raw[G_PATTERN]->load());
     switch (c.c) {
     case HIT: engine.hit(c.a, c.x); break;
-    case PLAY: if (!daw.load()) engine.play(true); break;
+    case PLAY: if (!daw.load() && !(beat.load() && hostRuns.load())) engine.play(true); break;
     case STOP: engine.play(false); engine.allOff(); break;
     case RECORD: engine.setRecord(c.a != 0); break;
     case PART: engine.selectPart(c.a); break;
@@ -362,8 +436,44 @@ void DauerwelleProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     fresh = true;
 }
 
-void DauerwelleProcessor::handleMidi(const juce::MidiMessage &m)
+/* SWTD Link: a pad of one of the parts as the host has it now, or a part copied (audio thread). Where the host's grid shows a
+   step several times (a part of 12), the place that changed counts, and the others follow it */
+bool DauerwelleProcessor::hostMessage(const juce::MidiMessage &m)
 {
+    int slot = 0, note = 0, len = 0, pi = 0;
+    juce::uint8 vel[NSTEP], prob[NSTEP];
+    const int kind = swtd::link::readHost(m, slot, note, len, vel, prob, NSTEP);
+    if (kind == 0)
+        return false;
+    if (kind == 3) {
+        if (auto *to = engine.slotPart(note, &pi); to != nullptr) {
+            *to = *engine.slotPart(slot);
+            engine.markEdited(pi, true);
+        }
+        return true;
+    }
+    auto *q = engine.slotPart(slot, &pi);
+    const int pad = padForNote(note);
+    if (q == nullptr || pad < 0)
+        return true;
+    const PartSeq was = *q;
+    const int own = juce::jlimit(1, NSTEP, (int)was.length);
+    for (int i = 0; i < len; i++)
+        if (vel[i] != was.v[pad][i % own]) {
+            q->v[pad][i % own] = vel[i];
+            engine.markEdited(pi, true);
+        }
+    return true;
+}
+
+void DauerwelleProcessor::handleMidi(const juce::MidiMessage &m, double beats)
+{
+    if (m.isSysEx()) {
+        hostMessage(m);
+        return;
+    }
+    if (m.isNoteOn() && beat.load() && engine.hostHit(padForNote(m.getNoteNumber()), m.getChannel() - 1, beats))
+        return;
     if (midiLearn.handle(m, *this, false))
         return;
     if (m.isNoteOn())
@@ -401,6 +511,7 @@ void DauerwelleProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
                 t.ppq = *q;
             t.hostRunning = pos->getIsPlaying() && pos->getPpqPosition().hasValue() && wrapperType != wrapperType_Standalone;
         }
+    engine.lead(beat.load() && t.hostRunning);
     if (daw.load()) {   /* the host plays the pattern itself (SWTD Link): only the notes it sends sound */
         t.hostRunning = false;
         if (engine.playing())
@@ -435,7 +546,7 @@ void DauerwelleProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
         int at = juce::jlimit(0, n, meta.samplePosition);
         if (at > done)
             run(at);
-        handleMidi(meta.getMessage());
+        handleMidi(meta.getMessage(), t.ppq);
     }
     if (n > done)
         run(n);
@@ -479,7 +590,7 @@ void DauerwelleProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.removeChild(state.getChildWithName("PATTERNS"), nullptr);
     state.appendChild(pats, nullptr);
     midiLearn.save(state, *this);
-    state.setProperty("daw", daw.load() ? 1 : 0, nullptr);
+    state.setProperty("daw", beat.load() ? 2 : daw.load() ? 1 : 0, nullptr);
     {
         /* SWTD Link: a host (D4WN) reads the pads, their knobs and the playing pattern from here */
         std::vector<swtd::link::Voice> vs((size_t)NPAD);
@@ -497,7 +608,42 @@ void DauerwelleProcessor::getStateInformation(juce::MemoryBlock &destData)
             for (int st = 0; st < v.length; st++)
                 v.steps.push_back((int)ps.v[p][st]);
         }
-        swtd::link::write(state, vs, "daw");
+        swtd::link::write(state, vs, "daw", "2");
+        /* for a host that leads: the four parts (and those of the user patterns 97-99, where copies go) */
+        std::vector<swtd::link::Pattern> ls;
+        auto add = [&](int slot) {
+            int n = 0;
+            const PartSeq *q = engine.slotPart(slot, &n);
+            const int len = juce::jlimit(1, NSTEP, (int)q->length), all = swtd::leadRound(16, len);
+            if (all == 0 || (q->empty() && slot != (ep & 3)) || (slot >= 4 && n == pi))
+                return;
+            swtd::link::Pattern l;
+            char nm[16];
+            paramText(G_PATTERN, (float)n, nm, sizeof nm);
+            static const char *const PN[] = {" A", " B", " FILL A", " FILL B"};
+            l.n = slot;
+            l.length = all;
+            l.name = juce::String(nm) + PN[slot & 3];
+            for (int p = 0; p < NPAD; p++) {
+                swtd::link::Row w;
+                w.note = dw::PAD_NOTE[p];
+                for (int s = 0; s < all; s++) {
+                    w.steps.push_back((int)q->v[p][s % len]);
+                    w.chance.push_back(100);
+                }
+                l.rows.push_back(w);
+            }
+            ls.push_back(l);
+        };
+        const bool fits = swtd::leadRound(16, juce::jlimit(1, NSTEP, (int)engine.pattern(pi).part[ep & 3].length)) > 0;
+        swtd::link::extras(state, !fits);
+        if (fits) {
+            add(ep & 3);
+            for (int s = 0; s < 16; s++)
+                if (s != (ep & 3))
+                    add(s);
+            swtd::link::whole(state, ls, {});
+        }
         swtd::link::seqView(state, "studio", "1");
     }
     if (auto xml = state.createXml())
@@ -514,6 +660,9 @@ void DauerwelleProcessor::setStateInformation(const void *data, int sizeInBytes)
             uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
             studio = juce::jlimit(0, 2, (int)state.getProperty("studio", 0));
             daw = (int)state.getProperty("daw", 0) == 1;
+            beat = (int)state.getProperty("daw", 0) == 2;
+            if (juce::MessageManager::existsAndIsCurrentThread())
+                history.clear();
             juce::StringArray smp;
             for (int p = 0; p < NPAD; p++)
                 smp.add(state.getProperty("sample" + juce::String(p + 1)).toString());

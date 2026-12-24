@@ -7,10 +7,40 @@
 #include "PluginProcessor.h"
 #include "ui/DwUi.h"
 #include "SwtdLink.h"
+#include "../common/tools/link_test.h"
+#include "../common/tools/undo_test.h"
+
+/* SWTD Link: led by a host = alone; UNDO | REDO */
+static int linkTest()
+{
+    auto make = [](int blk) -> std::unique_ptr<juce::AudioProcessor> {
+        auto p = std::make_unique<DauerwelleProcessor>();
+        p->setPlayConfigDetails(0, p->getTotalNumOutputChannels(), 48000.0, blk);
+        p->prepareToPlay(48000.0, blk);
+        dw::PartSeq a;
+        for (int s = 0; s < 16; s += 4) a.v[0][s] = (juce::uint8)(100 + s);
+        a.v[1][4] = a.v[1][12] = 90; a.v[1][13] = 40;
+        for (int s = 0; s < 16; s++) a.v[3][s] = (juce::uint8)(s % 2 ? 50 : 100);
+        p->eng().pattern(0).part[dw::MAIN_A] = a;
+        p->eng().markEdited(0, true);
+        p->setValue(dw::G_SWING, 0.6f);
+        return p;
+    };
+    linktest::Machine m{make, [](juce::AudioProcessor &p, int i) { return static_cast<DauerwelleProcessor &>(p).eng().firedNum(i); }, dw::NPAD, "2"};
+    int fails = linktest::run(m);
+    auto ap = make(512);
+    auto &p = static_cast<DauerwelleProcessor &>(*ap);
+    juce::AudioBuffer<float> buf(p.getTotalNumOutputChannels(), 512);
+    juce::MidiBuffer none;
+    auto on = [&](int s) { return p.eng().pattern(0).part[dw::MAIN_A].v[5][s] != 0; };
+    return fails + undotest::run(p.history, p, [&](int s) { p.command(DauerwelleProcessor::STEP, 5, s, on(s) ? 0.0f : 0.8f); p.processBlock(buf, none); }, on);
+}
 
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (std::getenv("LINKTEST") != nullptr)
+        return linkTest();
     juce::String out = argc > 1 ? argv[1] : "shot.png";
     float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
     int prog = argc > 3 ? std::atoi(argv[3]) : 1;

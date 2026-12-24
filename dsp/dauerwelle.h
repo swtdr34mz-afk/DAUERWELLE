@@ -121,6 +121,15 @@ class Engine
     void setLength(int pattern, int part, int steps);
     int editPart() const;                              /* the part the panel shows and records into */
 
+    /* A HOST LEADS (D4WN's BEAT, SWTD Link): it says with a note when a step plays; velocity, swing and humanize come from
+       here. A slot is a part: 0-3 the chosen pattern's A, B and fills, 4-15 those of the user patterns 97-99. beats: the
+       note's place in the song. false: no hit there */
+    void lead(bool on);
+    bool hostHit(int pad, int slot, double beats);
+    PartSeq *slotPart(int slot, int *patternIndex = nullptr);
+    uint32_t firedNum(int pad) const;                  /* the sequencer's hits so far (for the tests) */
+    void markEdited(int i, bool on);
+
     /* L, R: the main out. split (optional): per pad its own stereo pair, when OUTS is SPLIT */
     void render(float *L, float *R, int n, const Transport &t, float *const *split = nullptr);
     float padLight(int pad) const;                     /* 0..1, for the panel */

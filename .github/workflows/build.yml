@@ -68,10 +68,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: build
         run: cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests --parallel 4
       - name: run
         run: build-tests/engine_tests
+
+  # SWTD Link (led by D4WN's BEAT = playing alone) and UNDO | REDO, on the plugin itself (tools/snapshot.cpp)
+  link:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb
+      - name: build
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DDAUERWELLE_SNAPSHOT=ON && cmake --build build --target DauerwelleShot --parallel 4
+      - name: run
+        run: HOME=$(mktemp -d) LINKTEST=1 xvfb-run -a "$(find build -name DauerwelleShot -type f -perm -u+x | head -1)" x 2> /dev/null
 
   build:
     needs: plan
@@ -83,6 +100,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: dependencies (Linux)
         if: runner.os == 'Linux'

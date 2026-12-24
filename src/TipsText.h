@@ -4,6 +4,8 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "UNDO", u8"One step back: steps, patterns and kit. Ctrl/Cmd + Z." },
+    { "REDO", u8"And forward again. Ctrl/Cmd + Shift + Z, or Ctrl + Y." },
     { "VOLUME", u8"The whole machine's volume." },
     { "PITCH", u8"Tunes the whole kit up or down. Down a few semitones: instant vaporwave." },
     { "DYN", u8"How much softer hits also sound darker, like the original's dynamic articulation." },

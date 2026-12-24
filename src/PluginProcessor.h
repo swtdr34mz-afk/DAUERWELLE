@@ -12,6 +12,7 @@
 #include "dauerwelle.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdRemote.h"
+#include "../common/SwtdUndo.h"
 
 class DauerwelleProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
@@ -88,6 +89,12 @@ public:
     std::atomic<bool> uiScaleSet{false};
     std::atomic<int> selectedPad{0};
     std::atomic<int> studio{0};   /* the view: 0 PANEL, 1 SEQ, 2 SOUND */
+    /* UNDO | REDO: called ahead of every change of a pattern or the kit (message thread) */
+    swtd::History history;
+    void beforePattern(int i, const char *what);
+    void beforeRecording();
+    void beforeKit();
+    std::atomic<bool> beat{false};   /* D4WN's BEAT leads: it says when, this machine adds velocity, swing and humanize */
     std::atomic<bool> daw{false}; /* SWTD Link: a host (D4WN) plays the pattern, the own sequencer stays quiet */
 
     swtd::remote::Remote remote{"DAUERWELLE", juce::Colour(0xffff2e9a), this};
@@ -109,7 +116,8 @@ private:
     std::array<C, 256> cmds;
     juce::CriticalSection cmdLock;
     void runCommand(const C &c);
-    void handleMidi(const juce::MidiMessage &m);
+    void handleMidi(const juce::MidiMessage &m, double beats);
+    bool hostMessage(const juce::MidiMessage &m);
     void setupRemote();
     void applySamples(const juce::StringArray &paths);
     static BusesProperties buses();
