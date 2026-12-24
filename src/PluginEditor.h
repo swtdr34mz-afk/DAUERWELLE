@@ -11,6 +11,7 @@
 #include "ManualText.h"
 #include "Welcome.h"
 #include "ui/DwUi.h"
+#include "SwtdPicture.h"
 
 class DauerwellePanel : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
@@ -83,5 +84,6 @@ private:
     swtd::ValueEntry values{this, tips};
     swtd::HelpButton help{"dauerwelle"};
     std::unique_ptr<welcome::Card> welcomeCard;
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DauerwelleEditor)
 };

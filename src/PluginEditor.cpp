@@ -9,6 +9,7 @@
 #include "ui/Art.h"
 #include "BinaryData.h"
 #include <map>
+#include "SwtdPicture.h"
 
 using namespace dw;
 using Panel = DauerwellePanel;
@@ -1345,7 +1346,7 @@ void Panel::paint(juce::Graphics &g)
     const float sc = pixelScale(g) * (float)getWidth() / (float)W;
     if (bg[pg].isNull() || (bgScale[pg] != sc && lastResize == 0.0)) {
         const float s2 = juce::jlimit(0.5f, 3.0f, sc);
-        bg[pg] = juce::Image(juce::Image::RGB, (int)std::lround(W * s2), (int)std::lround(H * s2), true);
+        bg[pg] = swtd::picture(juce::Image::RGB, (int)std::lround(W * s2), (int)std::lround(H * s2), true);
         juce::Graphics gg(bg[pg]);
         gg.addTransform(juce::AffineTransform::scale(s2));
         bgScale[pg] = sc;
@@ -1496,7 +1497,7 @@ void Panel::renderBackground(juce::Graphics &g, int pageView)
     /* the studio's notes: masking tape on the case, a radio station's sticker */
     /* the maker's tag, bottom right of the face */
     {
-        auto tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        auto tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
         if (tag.isValid()) {
             auto r = box(1300, 904, 1440, 926);
             g.setOpacity(0.85f);

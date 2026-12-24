@@ -7,6 +7,7 @@
 #include <set>
 #include <thread>
 #include <atomic>
+#include "../SwtdPicture.h"
 
 namespace sui
 {
@@ -381,7 +382,7 @@ static juce::Image makeCoat(float sc)
     const int T = 512;
     Random rnd(7719);
     auto h = coatHeight(sc, rnd);
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float LX = 0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
     const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
@@ -418,7 +419,7 @@ static juce::Image makeGlint(float tileSc, int W, int H)
             nxs[(size_t)(y * T + x)] = -(h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)]) * k;
             nys[(size_t)(y * T + x)] = -(h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)]) * k;
         }
-    Image im(Image::ARGB, W, H, true);
+    Image im = swtd::picture(Image::ARGB, W, H, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float Wf = (float)W, Hf = (float)H;
     /* (the lamp: up left, a little in front, about half the sheet's width above it; the eye: in front, above the
@@ -690,7 +691,7 @@ juce::Image padGlow(juce::Rectangle<float> r, juce::uint32 seed, float scale)
         w = 0.15f + 0.85f * rv.next() * rv.next();
     const float hotA = rv.next() * 6.2832f, hotW = 0.6f + 0.6f * rv.next();
     const int W = juce::jmax(8, (int)std::ceil(r.getWidth() * scale)), H = juce::jmax(8, (int)std::ceil(r.getHeight() * scale));
-    juce::Image img(juce::Image::ARGB, W, H, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, W, H, true);
     {
         juce::Graphics g(img);
         g.addTransform(juce::AffineTransform::translation(-r.getX(), -r.getY()).scaled(scale));
@@ -1061,7 +1062,7 @@ void tornSticker(juce::Graphics &g, const juce::Image &img, juce::Rectangle<floa
        edges; grime and scratches over the rest. Made pixel by pixel (layered noise), once, at the drawing's scale. */
     const float sc = juce::jlimit(1.0f, 3.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int W = (int)std::ceil(r.getWidth() * sc), H = (int)std::ceil(r.getHeight() * sc);
-    juce::Image out(juce::Image::ARGB, W, H, true);
+    juce::Image out = swtd::picture(juce::Image::ARGB, W, H, true);
     juce::Image logo = img.isValid() ? img.rescaled(W, H, juce::Graphics::highResamplingQuality) : juce::Image();
     {
         juce::Image::BitmapData bd(out, juce::Image::BitmapData::writeOnly);
