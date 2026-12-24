@@ -38,20 +38,26 @@ class SoftWindow : private juce::ComponentListener, private juce::Timer
 {
 public:
     explicit SoftWindow(juce::Component &c) : editor(c) { editor.addComponentListener(this); }
-    ~SoftWindow() override { stopTimer(); editor.removeComponentListener(this); }
+    ~SoftWindow() override { end(); editor.removeComponentListener(this); }
 
 private:
-    struct Cover : juce::Component {
-        Cover()
-        {
-            setOpaque(true);
-            setAlwaysOnTop(true);
-            setInterceptsMouseClicks(false, false);
-            setAccessible(false);
-        }
-        void paint(juce::Graphics &g) override { g.drawImage(img, getLocalBounds().toFloat()); }
+    /* what the editor shows while it is dragged: hung on the editor in place of its own painting, so that nothing under it is
+     * drawn (a component on top is not enough: JUCE still paints children that have a transform) */
+    struct Still : juce::CachedComponentImage {
+        explicit Still(juce::Component &c) : owner(c) {}
+        void paint(juce::Graphics &g) override { g.setOpacity(1.0f); g.drawImage(img, owner.getLocalBounds().toFloat()); }
+        bool invalidateAll() override { return true; }
+        bool invalidate(const juce::Rectangle<int> &) override { return true; }
+        void releaseResources() override {}
+        juce::Component &owner;
         juce::Image img;
     };
+    void end()
+    {
+        stopTimer();
+        if (still != nullptr && editor.getCachedComponentImage() == still) editor.setCachedComponentImage(nullptr);
+        still = nullptr;
+    }
     void componentParentHierarchyChanged(juce::Component &) override
     {
 #if JUCE_WINDOWS
@@ -68,20 +74,20 @@ private:
         if (!resized) return;
         auto *peer = editor.getPeer();
         const int w = editor.getWidth(), h = editor.getHeight();
-        if (peer == nullptr || !editor.isShowing() || w < 1 || h < 1) { cover = nullptr; return; }
-        if (cover == nullptr && isTimerRunning()) {          /* (the second step in a row: it is being dragged, not set once) */
+        if (peer == nullptr || !editor.isShowing() || w < 1 || h < 1) { end(); return; }
+        if (still == nullptr && isTimerRunning() && editor.getCachedComponentImage() == nullptr) {   /* (the second step in a row: it is being dragged, not set once) */
             const float k = juce::jlimit(0.25f, 4.0f, (float)peer->getPlatformScaleFactor() * juce::Component::getApproximateScaleFactorForComponent(&editor));
-            auto c = std::make_unique<Cover>();
+            auto c = std::make_unique<Still>(editor);
             c->img = picture(juce::Image::RGB, juce::jmax(1, juce::roundToInt((float)w * k)), juce::jmax(1, juce::roundToInt((float)h * k)), true);
             {
                 juce::Graphics g(c->img);
                 g.addTransform(juce::AffineTransform::scale((float)c->img.getWidth() / (float)w, (float)c->img.getHeight() / (float)h));
                 editor.paintEntireComponent(g, true);
             }
-            cover = std::move(c);
-            editor.addAndMakeVisible(*cover);
+            still = c.get();
+            editor.setCachedComponentImage(c.release());
+            editor.repaint();
         }
-        if (cover != nullptr) cover->setBounds(editor.getLocalBounds());
         startTimer(200);
 #else
         juce::ignoreUnused(resized);
@@ -89,13 +95,12 @@ private:
     }
     void timerCallback() override
     {
-        stopTimer();
-        if (cover == nullptr) return;
-        cover = nullptr;
-        editor.repaint();
+        const bool was = still != nullptr;
+        end();
+        if (was) editor.repaint();
     }
     juce::Component &editor;
-    std::unique_ptr<Cover> cover;
+    Still *still = nullptr;      /* (the editor owns it) */
 };
 
 /* a picture whose size follows the window: made anew once the size has stood still for a moment, until then only stretched
