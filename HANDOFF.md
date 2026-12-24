@@ -11,7 +11,7 @@
 - SYNTHWAVE-Sounds: res/kit/*.wav (23 Stueck), gebaut mit tools/kitmaker/make_synthwave.py aus CC0-Quellen
   (Karoryfer Big Rusty Drums, git clone github.com/sfzinstruments/karoryfer.big-rusty-drums mit --filter=blob:limit=200k
   und nur die benoetigten Dateien auschecken; NIE `git ls-tree -l` - laedt alle Blobs). Plugin bettet sie via BinaryData ein.
-- Toms Feedback: Runde 1 (rein synthetisch) "abgrundtief schlecht" -> bleibt als ANALOG-Engine. Runde 1b (akustisch,
+- swtdr34mz' Feedback: Runde 1 (rein synthetisch) "abgrundtief schlecht" -> bleibt als ANALOG-Engine. Runde 1b (akustisch,
   gated room) "nicht Synthwave". Referenzen: The Midnight/FM-84, Gunship/Timecop1983, Perturbator/Carpenter Brut;
   fehlt: Drum-Machine-Charakter, riesiger Hall, Simmons-Toms, Glanz/Druck. Runde 2 (Linn-artig 8 Bit/28 kHz, Dattorro-
   Plate, Simmons-Synth-Toms, Darksynth-Kicks) geschickt - Feedback steht aus.
@@ -21,7 +21,7 @@
   Env LIT=1 (Pads leuchten), RCLICK=1 (Rechtsklick-Test, braucht echten Desktop).
 
 ## Stand 14.12. vormittags (Runden 3-4)
-- Klang: Tom gefaellt der Sound jetzt (nach Runde 4: Kick/Snare aus echten CC0-Drums, Snares holzig mit Nonlin-Gated-
+- Klang: swtdr34mz gefaellt der Sound jetzt (nach Runde 4: Kick/Snare aus echten CC0-Drums, Snares holzig mit Nonlin-Gated-
   Reverb, TOM 81 nur Nahmikro + gestimmter Koerper + Nonlin-Gate; Frankensnare CC0 als zweite Quelle).
 - GUI: Plastikpads mit ungleichem Licht aus dem Spalt (padGlow, je Pad gecacht), alles leicht versetzt/verdreht,
   Krepp-Band + Radio-Aufkleber + Gebrauchsspuren; alle Drehregler durch Juno-106-Fader ersetzt (sui::fader, im STUDIO
@@ -29,8 +29,8 @@
 
 - Danach (09:40-10:15): Fader mit 80s-Look (breite Schlitze, dicke Kappen, Skala 0/5/10), 23 Fader inkl. neuer
   Parameter HUMAN, WIDTH, Gate RELEASE, HISS, LO-FI, Pad TONE; Taster dunkel/eckig; Pads dunkel; alle Aufkleber/Tapes
-  auf Toms Wunsch wieder entfernt. res/kit/*.wav waren durch .gitignore ausgeschlossen -> Ausnahme ergaenzt.
-- CI gruen (Tests, Linux, Windows inkl. pluginval); Windows-Testversion an Tom geschickt. Feedback steht aus.
+  auf swtdr34mz' Wunsch wieder entfernt. res/kit/*.wav waren durch .gitignore ausgeschlossen -> Ausnahme ergaenzt.
+- CI gruen (Tests, Linux, Windows inkl. pluginval); Windows-Testversion an swtdr34mz geschickt. Feedback steht aus.
 
 ## Stand 14.12. nachmittags: RELEASED 1.0.0
 - Snares trocken (keine eingebackenen Hallfahnen, Tail < -60 dB nach 300 ms), Hall kommt spaeter als eigener Schritt.
@@ -54,4 +54,4 @@
 - MIDI-Noten: GM (36 Kick, 38 Snare ...), 60-71 Pads 1-12.
 
 ## Naechster Schritt
-- Toms Feedback zu 1.0.0 abwarten; Aenderungen als PR mit Notiz unter "## Unreleased".
+- swtdr34mz' Feedback zu 1.0.0 abwarten; Aenderungen als PR mit Notiz unter "## Unreleased".
