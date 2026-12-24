@@ -5,8 +5,8 @@
  * the graphics card; without a fast one the processor does it, with several knobs automated 35 % of a core instead of 10 %.
  * So the window is drawn by JUCE's software renderer there (swtd::SoftWindow, one member of the editor), and every kept
  * picture lies in main memory (swtd::picture, swtd::soft): one from the graphics card would be read back at every draw.
- * Always both together: one without the other is slower. The Mac: nothing changes.
- * Dragging the window's corner stretches one picture of the whole editor (Windows and Linux), so it stays light too. */
+ * Always both together: one without the other is slower. The Mac and Linux: nothing changes.
+ * Dragging the window's corner there stretches one picture of the whole editor, so that stays light too. */
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace swtd {
@@ -32,8 +32,8 @@ inline juce::Image soft(juce::Image im)
 }
 
 /* a member of the editor: swtd::SoftWindow softWindow{*this};
- * Windows: the editor is drawn in software. And (not on a Mac, which does not need it) while the window's corner is dragged one
- * picture of the whole editor is stretched instead of drawing every part at every step; sharp again once it rests. */
+ * Windows: the editor is drawn in software, and while the window's corner is dragged one picture of the whole editor is
+ * stretched instead of drawing every part at every step; sharp again once it rests. The Mac and Linux: nothing. */
 class SoftWindow : private juce::ComponentListener, private juce::Timer
 {
 public:
@@ -70,7 +70,7 @@ private:
     }
     void componentMovedOrResized(juce::Component &, bool, bool resized) override
     {
-#if ! JUCE_MAC
+#if JUCE_WINDOWS
         if (!resized) return;
         auto *peer = editor.getPeer();
         const int w = editor.getWidth(), h = editor.getHeight();
