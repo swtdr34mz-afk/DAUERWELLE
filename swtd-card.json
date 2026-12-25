@@ -1,0 +1,24 @@
+{
+  "swtdCard": 1,
+  "plugin": "DAUERWELLE",
+  "shelf": "DRUM",
+  "kind": "drums",
+  "tile": {
+    "code": "DW",
+    "name": "DAUERWELLE",
+    "body": "#1b1430",
+    "accent": "#ff3cac",
+    "steps": "#ff5fa8"
+  },
+  "pitch": "none",
+  "beat": true,
+  "tip": {
+    "roles": [
+      "drums"
+    ],
+    "genres": [
+      "hiphop"
+    ],
+    "text": "DAUERWELLE for synthwave drums - big snares, gated reverb, very 80s."
+  }
+}

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- In D4WN: patterns BEAT can't show (odd lengths) are safe now. BEAT could take one for an empty pattern and write over it <!-- no-announce -->
 
 ## 1.6
 - UNDO and REDO beside the views, for steps, patterns and kit (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->
