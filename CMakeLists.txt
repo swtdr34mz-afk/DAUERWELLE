@@ -115,3 +115,6 @@ if(DAUERWELLE_SNAPSHOT)
         JucePlugin_Build_Standalone=0)
     target_link_libraries(DauerwelleShot PRIVATE DwData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
+
+# the plugin standard's own test (cmake -DSWTD_STANDARD=ON, target StandardTest) and the plugin's card for D4WN
+include(common/tools/standard.cmake)

@@ -611,10 +611,13 @@ void DauerwelleProcessor::getStateInformation(juce::MemoryBlock &destData)
         swtd::link::write(state, vs, "daw", "2");
         /* for a host that leads: the four parts (and those of the user patterns 97-99, where copies go) */
         std::vector<swtd::link::Pattern> ls;
+        std::vector<int> none;
         auto add = [&](int slot) {
             int n = 0;
             const PartSeq *q = engine.slotPart(slot, &n);
             const int len = juce::jlimit(1, NSTEP, (int)q->length), all = swtd::leadRound(16, len);
+            if (slot != (ep & 3) && ((all == 0 && !q->empty()) || (slot >= 4 && n == pi)))
+                none.push_back(slot);                              /* (no grid can show it, or it is the one that plays: a host must not write over it) */
             if (all == 0 || (q->empty() && slot != (ep & 3)) || (slot >= 4 && n == pi))
                 return;
             swtd::link::Pattern l;
@@ -643,6 +646,7 @@ void DauerwelleProcessor::getStateInformation(juce::MemoryBlock &destData)
                 if (s != (ep & 3))
                     add(s);
             swtd::link::whole(state, ls, {});
+            swtd::link::taken(state, none);
         }
         swtd::link::seqView(state, "studio", "1");
     }
