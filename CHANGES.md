@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.7
 - In D4WN: patterns BEAT can't show (odd lengths) are safe now. BEAT could take one for an empty pattern and write over it <!-- no-announce -->
 
 ## 1.6
