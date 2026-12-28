@@ -57,11 +57,14 @@ inline double sat(double x, double d) { return std::tanh(x * d) / std::tanh(d); 
 /* the six square oscillators of the metal sounds (the classic inharmonic set, scaled by base) */
 struct Metal {
     double ph[6] = {}, f[6];
-    explicit Metal(double base)
+    /* start: where the squares begin, in samples */
+    explicit Metal(double base, double start = 0.0, double sr = 1.0)
     {
         static const double rat[6] = {1.0, 1.4471, 1.6170, 1.9265, 2.5028, 2.6637};
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 6; i++) {
             f[i] = base * rat[i];
+            ph[i] = start * f[i] / sr;
+        }
     }
     double tick(double sr)
     {
@@ -327,7 +330,9 @@ void render(const Spec &s, int idx, double sr, std::vector<float> &o)
         break;
     }
     case CYM: {
-        Metal m(s.f), m2(s.f * 1.37);
+        /* m runs an octave over s.f: the cymbals were tuned by ear that way (it starts half a sample back: the same
+         * sound as before, when it was ticked twice) */
+        Metal m(s.f * 2.0, -0.5, sr), m2(s.f * 1.37);
         F h1, b1, h2;
         h1.set(s.a, 0.7, sr);
         b1.set(s.f * 3.2, 4.0, sr);
@@ -337,7 +342,7 @@ void render(const Spec &s, int idx, double sr, std::vector<float> &o)
             double x = m.tick(sr) * 0.7 + m2.tick(sr) * 0.5 + rn.n() * s.c;
             double wash = h1.hp(x) * ex(t, s.dec) * std::min(1.0, t / 0.002);
             double sizzle = h2.hp(x) * ex(t, s.dec * 0.25) * 0.6;
-            double ping = b1.bp(m.tick(sr) * 0.0 + x) * ex(t, s.dec * 0.5) * s.b;
+            double ping = b1.bp(x) * ex(t, s.dec * 0.5) * s.b;
             y[(size_t)i] = wash * 1.3 + sizzle + ping * 2.0;
         }
         break;
