@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.8
 - Fixed: opening the manual behind the ? could take the DAW down <!-- no-announce -->
 
 ## 1.7
