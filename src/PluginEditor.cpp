@@ -42,6 +42,7 @@ const char *const SHAPE_KN[4] = {"CHOKE", "LOAD", "CLEAR", "HIT"};
 /* the view keys up in the head: PANEL, SOUND, SEQ */
 juce::Rectangle<float> viewKey(int i) { return juce::Rectangle<float>(62.0f, 26.0f).withCentre({1165.0f + 76.0f * (float)i, 84.0f}); }
 juce::Rectangle<float> undoKey(int i) { return viewKey(i).translated(-182.0f, 0.0f); }
+juce::Rectangle<float> stemsKey() { return undoKey(0).translated(-106.0f, 0.0f); }
 const char *const VIEW_N[3] = {"PANEL", "SOUND", "SEQ"};
 const int VIEW_OF[3] = {0, 2, 1};
 
@@ -926,6 +927,16 @@ void Panel::build()
         auto *b = btnAt(commonParts, undoKey(i), i == 0 ? "UNDO" : "REDO");
         b->lit = [this, i] { return (i == 0 ? proc.history.canUndo() : proc.history.canRedo()) ? 0.6f : 0.0f; };
         b->press = [this, i](bool down, const juce::ModifierKeys &) { if (down) undo(i == 1); };
+    }
+    {   /* STEMS: every pad as its own WAV (common/SwtdStems.h); its name below says how far it is */
+        auto *b = btnAt(commonParts, stemsKey(), "STEMS");
+        b->lit = [this] { return proc.stems && proc.stems->state == 0 ? 1.0f : 0.0f; };
+        auto *k = add<swtd::stems::Key>(commonParts, proc, proc);
+        k->setInterceptsMouseClicks(false, false);
+        const auto r = stemsKey();
+        k->setBounds(juce::Rectangle<float>(r.getX() - 6.0f, r.getBottom() + 3.0f, r.getWidth() + 12.0f, 12.0f).toNearestInt());
+        k->paintFn = [](juce::Graphics &g, juce::Rectangle<float> a, const juce::String &w, bool, bool, bool) { sui::print(g, w.toRawUTF8(), a, 8.5f); };
+        b->press = [k](bool down, const juce::ModifierKeys &) { if (down) k->click(); };
     }
     /* TRANSPORT: A, B, THAT FILL / REC, STOP, PLAY */
     auto transport = [&](std::vector<std::unique_ptr<juce::Component>> &into, juce::Rectangle<float> a, juce::Rectangle<float> b,

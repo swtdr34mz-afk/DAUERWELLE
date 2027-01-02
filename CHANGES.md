@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- **STEMS**: one click and every drum is a WAV of its own, plus the whole mix, all the same length from the first beat on. They land in Documents/swtdr34mz/DAUERWELLE/Stems [minor] <!-- no-announce -->
 
 ## 1.8
 - Fixed: opening the manual behind the ? could take the DAW down <!-- no-announce -->
