@@ -4,6 +4,7 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "STEMS", u8"Every drum as its own WAV, and the mix, in one folder: Documents/swtdr34mz/DAUERWELLE/Stems. Right-click opens it." },
     { "UNDO", u8"One step back: steps, patterns and kit. Ctrl/Cmd + Z." },
     { "REDO", u8"And forward again. Ctrl/Cmd + Shift + Z, or Ctrl + Y." },
     { "VOLUME", u8"The whole machine's volume." },

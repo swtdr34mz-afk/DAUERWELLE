@@ -685,4 +685,25 @@ void DauerwelleProcessor::setStateInformation(const void *data, int sizeInBytes)
         }
 }
 
+/* ---------------------------------------------------------------------------------------- the stems --- */
+swtd::stems::Job DauerwelleProcessor::stemJob()
+{
+    swtd::stems::Job j;
+    const int i = juce::jlimit(0, NPATTERN - 1, (int)std::lround(value(G_PATTERN))), b = part.load() & 1;
+    j.product = "DAUERWELLE";
+    j.bpm = hostBpm.load() > 0.0f ? (double)hostBpm.load() : (double)value(G_TEMPO);
+    j.beats = juce::jmax(1, (int)engine.pattern(i).part[b].length) * 0.25;
+    j.name = "Pattern " + juce::String(i).paddedLeft('0', 2) + (b ? " B" : " A");
+    return j;
+}
+
+void DauerwelleProcessor::stemSetup(juce::AudioProcessor &copy, bool split)
+{
+    auto &c = static_cast<DauerwelleProcessor &>(copy);
+    c.beat = false;
+    c.daw = false;
+    c.command(PART, part.load() & 1);
+    c.setValue(G_OUTS, split ? 1.0f : 0.0f);
+}
+
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new DauerwelleProcessor(); }
