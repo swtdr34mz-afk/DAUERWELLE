@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fixed: opening the manual behind the ? could take the DAW down <!-- no-announce -->
 
 ## 1.7
 - In D4WN: patterns BEAT can't show (odd lengths) are safe now. BEAT could take one for an empty pattern and write over it <!-- no-announce -->

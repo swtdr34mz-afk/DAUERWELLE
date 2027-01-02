@@ -36,11 +36,37 @@ static int linkTest()
     return fails + undotest::run(p.history, p, [&](int s) { p.command(DauerwelleProcessor::STEP, 5, s, on(s) ? 0.0f : 0.8f); p.processBlock(buf, none); }, on);
 }
 
+/* the manual behind the "?": it opens with all of its text, and ends where its list ends, with the closing line and without */
+static int manualTest()
+{
+    DauerwelleProcessor proc;
+    std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+    static const swtd::ManLine open[] = { { 'H', "One", "" }, { 'P', "the last line", "" } };
+    const int n = (int)std::size(kManual);
+    int fails = 0;
+    auto read = [&](const swtd::ManLine *l, int count, const juce::String &last) {
+        swtd::ManualView::show(*ed->getChildComponent(0), l, "TEST", count);
+        juce::String text;
+        for (int i = ed->getNumChildComponents(); --i >= 0;)
+            if (auto *v = dynamic_cast<swtd::ManualView *>(ed->getChildComponent(i))) {
+                for (auto *c : v->getChildren()) if (auto *t = dynamic_cast<juce::TextEditor *>(c)) text = t->getText();
+                delete v;
+            }
+        const bool ok = text.trimEnd().endsWith(last);
+        std::printf("%s manual: ends with \"%s\"\n", ok ? "ok  " : "FAIL", text.trimEnd().getLastCharacters(40).toRawUTF8());
+        fails += !ok;
+    };
+    read(kManual, 1 << 30, juce::String::fromUTF8(kManual[n - 2].a));
+    read(open, (int)std::size(open), "the last line");
+    if (kManual[n - 1].a != nullptr) { std::printf("FAIL manual: no closing line\n"); ++fails; }
+    return fails;
+}
+
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (std::getenv("LINKTEST") != nullptr)
-        return linkTest();
+        return linkTest() + manualTest();
     juce::String out = argc > 1 ? argv[1] : "shot.png";
     float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
     int prog = argc > 3 ? std::atoi(argv[3]) : 1;
