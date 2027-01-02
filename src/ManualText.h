@@ -12,4 +12,5 @@ static const swtd::ManLine kManual[] = {
     { 'P', "Drop a WAV onto a pad, or right-click a pad. SOUND - and + step through the library. Save the kit from the KIT menu.", "" },
     { 'H', "Recording", "" },
     { 'P', "COPY makes a user copy of the pattern. Arm REC and play the pads, or switch to SEQ and click steps.", "" },
+    { 0, nullptr, nullptr },   /* the end: without it the manual reads on behind the list */
 };
